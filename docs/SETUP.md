@@ -150,6 +150,12 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.23.0 – Category bars coloured by need
+
+The expense bars on Home (This month in detail → Expenses) and on Month in detail (Where it went, by category and by description) are now coloured by the Must / Choice / Avoidable tags. A bar that mixes tags is split into coloured parts: green Must, amber Choice, red Avoidable, hatched grey Not tagged. Hover or long-press a part for its amount.
+
+The old green / amber / red bar colour (under, near or above your usual) moved to the sign beside the amount: ▼ under, ≈ near, ▲ above, with the usual tick on the bar. The key under the bars shows both. The Income & expenses page is unchanged. No data changes.
+
 ## Release 9.22.0 – Need chips: clear colours, in Add transaction and Add many
 
 - **Colours fixed.** Must is green, Choice is amber, Avoidable is red. Before you pick, each chip shows its own colour; once one is picked it turns solid and the other two go grey. Tap the picked one again to clear it (the category default applies). A dotted edge means the choice comes from the category default.
