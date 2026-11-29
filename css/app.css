@@ -2228,5 +2228,16 @@ body.pi-dragging, body.pi-dragging * { cursor: grabbing !important; user-select:
 .nd-dot { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
 .nd-lim { margin: 8px 0; } .nd-lim-h { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; margin-bottom: 4px; } .nd-save { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
 .nd-item { padding: 10px 0; border-bottom: 1px solid var(--line); } .nd-item:last-child { border-bottom: 0; } .nd-top { display: flex; justify-content: space-between; gap: 12px; } .nd-what { display: grid; min-width: 0; overflow-wrap: anywhere; } .nd-what small { color: var(--muted); } .nd-amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.nd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .nd-chip.on.nd-must { background: var(--pos); color: #fff; border-color: transparent; } .nd-chip.on.nd-choice { background: var(--warn); color: #fff; border-color: transparent; } .nd-chip.on.nd-avoid { background: var(--neg); color: #fff; border-color: transparent; } .nd-chip.on.dflt { outline: 2px dotted var(--ink); outline-offset: 2px; }
+.nd-chips { margin-top: 8px; }
 .nd-defs { display: grid; gap: 8px; } .nd-defs-h, .nd-def { display: grid; grid-template-columns: minmax(0,1fr) 128px 92px; gap: 8px; align-items: center; } .nd-defs-h { font-size: .78rem; color: var(--muted); } .nd-def input, .nd-def select { width: 100%; min-width: 0; }
+
+/* Choice chips (Must / Choice / Avoidable): each shows its own colour until one is chosen, then the others go grey */
+.ck-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.ck { --c: var(--muted); min-height: 38px; padding: 6px 16px; border-radius: 999px; font: inherit; font-weight: 650; font-size: .92rem; cursor: pointer; color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); transition: background .12s, color .12s, border-color .12s, opacity .12s; }
+.ck-must { --c: var(--pos); } .ck-choice { --c: var(--warn); } .ck-avoid { --c: var(--neg); }
+.ck.on { background: var(--c); color: #fff; border-color: var(--c); box-shadow: 0 2px 8px color-mix(in srgb, var(--c) 35%, transparent); }
+.ck.on.dflt { outline: 2px dotted var(--ink); outline-offset: 2px; }
+.ck-group.has-sel .ck:not(.on) { --c: var(--muted); background: var(--surface-2); border-color: var(--line); opacity: .75; }
+.ck:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.bk-need { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .bk-need-l { font-size: .78rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; } .bk-need .ck { min-height: 32px; padding: 3px 12px; font-size: .86rem; }
+.ctl-chips { padding: 2px 0; }

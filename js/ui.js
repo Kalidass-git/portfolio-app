@@ -142,6 +142,23 @@ const ICON_BY_KEY = [[/^(acct|account|bank|from|to|dest)/i, 'bank'], [/date|^(on
   [/rate|pct|percent|return|yield/i, 'pct'], [/^(notes?|remark|memo)/i, 'note'], [/^(person|owner|nominee|member|holder)/i, 'user']];
 const iconForField = (f) => (f.type === 'number' && /amount|principal|value|price|cost|invested|premium|emi|balance|sum|deposit|salary|income|expense|fee/i.test(f.key + ' ' + f.label) ? 'rupee'
   : (ICON_BY_KEY.find(([re]) => re.test(f.key)) || [])[1] || null);
+/**
+ * A row of choice chips where tapping the lit one again clears it. options: [{ value, label, hint }]; each chip has its own colour (class ck-<value>).
+ * Once one is chosen, the others turn grey. dflt is shown as chosen with a dotted edge when nothing was picked (a default that is not the person's own choice).
+ */
+export function chipGroup({ options, value = '', dflt = null, onChange = null, label = '' }) {
+  let cur = value || '';
+  const btns = options.map((o) => h('button', { type: 'button', class: 'ck ck-' + o.value, title: o.hint || '', 'aria-pressed': 'false', onclick: () => set(cur === o.value ? '' : o.value, true) }, o.label));
+  const el = h('div', { class: 'ck-group', role: 'group', 'aria-label': label }, btns);
+  const paint = () => {
+    const eff = cur || dflt || '';
+    el.classList.toggle('has-sel', !!eff);
+    btns.forEach((b, i) => { const on = options[i].value === eff; b.classList.toggle('on', on); b.classList.toggle('dflt', on && !cur); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  };
+  const set = (v, fire) => { cur = v; paint(); if (fire && onChange) onChange(v); };
+  paint();
+  return { el, get: () => cur, set };
+}
 const SEG_MAX_LABEL = 26;
 /** A select of two or three short choices shows as tap buttons. The select stays in the form (hidden), so values and listeners work as before. */
 function segmented(select, icons = {}) {
@@ -176,6 +193,8 @@ export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fie
       setOptions(input, f.options || [], v);
     } else if (f.type === 'textarea') {
       input = h('textarea', { name: f.key, rows: 3 }, v);
+    } else if (f.type === 'chips') {
+      input = h('input', { type: 'hidden', name: f.key, value: v });
     } else if (f.type === 'checkbox') {
       input = h('input', { type: 'checkbox', name: f.key, checked: !!v });
     } else {
@@ -186,14 +205,14 @@ export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fie
     if (f.onInput) input.addEventListener('input', () => f.onInput(input, inputs));
     const seg = canSegment(f, input), ic = f.type === 'checkbox' || seg ? null : iconForField(f);
     const isAmt = f.type === 'number' && (f.key === 'amount' || /^amount\b/i.test(f.label));
-    const ctl = f.type === 'checkbox' ? input : seg ? h('div', { class: 'ctl-seg' }, input, segmented(input, Object.fromEntries((f.options || []).filter((o) => o && o.icon).map((o) => [o.value, o.icon])))) : h('div', { class: 'ctl' + (ic ? ' has-ic' : '') + (f.type === 'select' ? ' sel' : '') + (isAmt ? ' amt' : '') }, ic ? fieldIcon(ic) : null, input);
-    labels[f.key] = h('label', { class: 'field' + (f.type === 'checkbox' ? ' check' : '') + (f.half ? ' half' : '') + (isAmt ? ' field-amt' : '') },
+    const ctl = f.type === 'chips' ? h('div', { class: 'ctl-chips' }, input, chipGroup({ options: f.options || [], value: v, label: f.label, onChange: (nv) => { input.value = nv; input.dispatchEvent(new Event('input', { bubbles: true })); } }).el) : f.type === 'checkbox' ? input : seg ? h('div', { class: 'ctl-seg' }, input, segmented(input, Object.fromEntries((f.options || []).filter((o) => o && o.icon).map((o) => [o.value, o.icon])))) : h('div', { class: 'ctl' + (ic ? ' has-ic' : '') + (f.type === 'select' ? ' sel' : '') + (isAmt ? ' amt' : '') }, ic ? fieldIcon(ic) : null, input);
+    labels[f.key] = h(f.type === 'chips' ? 'div' : 'label', { class: 'field' + (f.type === 'checkbox' ? ' check' : '') + (f.half ? ' half' : '') + (isAmt ? ' field-amt' : '') },
       h('span', null, f.label), ctl, f.hint ? h('small', null, f.hint) : null);
     form.append(labels[f.key]);
     if (f.suggest && f.type !== 'select') typeahead(input, typeof f.suggest === 'function' ? f.suggest : () => f.suggest, { onPick: (v, viaTab) => { if (f.onInput) f.onInput(input, inputs); if (!viaTab && nextFn) nextFn(f.key); } });
   }
   // Short fields sit side by side (amount with date, rate with term ...), so a tall form needs less scrolling. Only the layout changes.
-  const wide = (f) => f.type === 'checkbox' || f.type === 'textarea' || f.full || (f.hint && f.hint.length > 48) || (f.type === 'select' && (labels[f.key].querySelector('.ctl-seg') || (f.options || []).some((o) => o && (o.group || String((o && o.label) ?? o).length > 24))))
+  const wide = (f) => f.type === 'checkbox' || f.type === 'chips' || f.type === 'textarea' || f.full || (f.hint && f.hint.length > 48) || (f.type === 'select' && (labels[f.key].querySelector('.ctl-seg') || (f.options || []).some((o) => o && (o.group || String((o && o.label) ?? o).length > 24))))
     || (f.type !== 'number' && f.type !== 'date' && f.type !== 'select' && !(f.type === 'text' && !f.list && !f.showIf && String(f.label).length <= 24));
   for (let i = 0; i < fields.length - 1; i++) {
     const a = fields[i], b2 = fields[i + 1];
@@ -210,7 +229,7 @@ export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fie
   const err = h('p', { class: 'form-error', role: 'alert' });
   form.append(err);
   if (advance) {
-    const order = () => fields.filter((f) => f.type !== 'checkbox' && visible(f) && !labels[f.key].querySelector('.ctl-seg') && !inputs[f.key].readOnly);
+    const order = () => fields.filter((f) => f.type !== 'checkbox' && f.type !== 'chips' && visible(f) && !labels[f.key].querySelector('.ctl-seg') && !inputs[f.key].readOnly);
     const goNext = (key) => {
       const list = order(), i = list.findIndex((f) => f.key === key), nf = list[i + 1];
       if (!nf) return;
@@ -254,6 +273,7 @@ export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fie
       if (f.type === 'checkbox' || !visible(f)) continue;
       const el = inputs[f.key]; let v = el.value;
       if (el.tagName === 'SELECT') v = el.selectedOptions[0] ? el.selectedOptions[0].textContent : '';
+      if (f.type === 'chips') { const o = (f.options || []).find((x) => x.value === v); v = o ? o.label : ''; }
       if (v === '' || v == null) continue;
       rows.push(h('li', null, h('span', { class: 'muted' }, f.label.replace(/\s*\(.*\)\s*$/, '') + ': '), String(v).slice(0, 80)));
       if (rows.length >= 5) break;

@@ -271,7 +271,7 @@ export function txnForm(entry, preset) {
       { key: 'desc', label: 'Description', type: 'text', required: true, suggest: () => data.categories.map((c) => c.desc), hint: 'Start typing, then press Tab to fill the first match. The category fills in by itself.',
         onInput: (el, inputs) => { const c = known.get(el.value.trim().toLowerCase()); if (c && [...inputs.category.options].some((o) => o.value === c)) inputs.category.value = c; } },
       { key: 'category', label: 'Category', type: 'select', options: categoryOptions(data, base.kind, base.category), required: true },
-      { key: 'need', label: 'Was it a need? (optional)', type: 'select', showIf: (v) => v.kind === 'debit' && v.category !== NEW, options: [{ value: '', label: 'Use the category default' }, ...NEEDS.map((n) => ({ value: n.key, label: `${n.label}: ${n.hint}` }))], hint: 'Must, Choice or Avoidable. Month in detail shows how your spending splits.' },
+      { key: 'need', label: 'Was it a need? (optional)', type: 'chips', showIf: (v) => v.kind === 'debit' && v.category !== NEW, options: NEEDS.map((n) => ({ value: n.key, label: n.label, hint: n.hint })), hint: 'Tap one. Tap it again to clear it and use the category default.' },
       { key: 'acct', label: 'Account', type: 'select', options: accts, required: true },
       { key: 'claimFrom', label: 'Claim back from (optional)', type: 'text', showIf: (v) => v.kind === 'debit' && v.category !== NEW, suggest: () => CL.claimPeople(data),
         hint: 'A company that reimburses you, or a friend you sent money to. It is not counted as spending and stays under To claim back until it is paid back.' },

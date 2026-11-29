@@ -2,7 +2,7 @@
 import { S } from '../store.js';
 import * as C from '../calc.js';
 import { mutate } from '../store.js';
-import { h, money, compact, pct, monthLabel, section, stat, table, dialog, setOptions, monthGroups, rowList, canEdit } from '../ui.js';
+import { chipGroup, h, money, compact, pct, monthLabel, section, stat, table, dialog, setOptions, monthGroups, rowList, canEdit } from '../ui.js';
 import { hbars, barChart, donut, legend, usualKey } from '../charts.js';
 import { usualPace, lineTone } from '../spendpace.js';
 import * as N from '../needs.js';
@@ -67,10 +67,8 @@ function saveCounts(picks) {
 function needList(title, list, note) {
   const ed = canEdit(), cmap = N.categoryNeeds(S.data), shown = list.slice(0, 80);
   const items = shown.map((e) => {
-    let own = N.NEED_KEYS.has(e.need) ? e.need : null; const dflt = N.defaultNeed(cmap, e.category);
-    const chips = N.NEEDS.map((n) => h('button', { type: 'button', class: 'chip-btn nd-chip nd-' + n.key, 'aria-pressed': 'false', title: n.hint, onclick: () => { own = own === n.key ? null : n.key; mutate((d) => N.setNeed(d, e.id, own)); paint(); } }, n.label));
-    const paint = () => chips.forEach((c, i) => { const k = N.NEEDS[i].key, on = (own || dflt) === k; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); c.classList.toggle('dflt', on && !own); });
-    paint();
+    const own = N.NEED_KEYS.has(e.need) ? e.need : null, dflt = N.defaultNeed(cmap, e.category);
+    const chips = chipGroup({ options: N.NEEDS.map((n) => ({ value: n.key, label: n.label, hint: n.hint })), value: own, dflt, label: 'Need', onChange: (v) => mutate((d) => N.setNeed(d, e.id, v || null)) }).el;
     return h('div', { class: 'nd-item' }, h('div', { class: 'nd-top' }, h('span', { class: 'nd-what' }, h('b', null, e.desc || e.category), h('small', null, `${e.date} · ${e.category}`)), h('b', { class: 'nd-amt' }, money(e.debit))),
       ed ? h('div', { class: 'nd-chips' }, chips) : h('small', { class: 'muted' }, N.needLabel(own || dflt)));
   });
