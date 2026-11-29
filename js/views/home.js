@@ -328,16 +328,16 @@ function tiles(all, data, mc, plan) {
   const baseAll = (mk.total.dayPct ? mk.total.day / mk.total.dayPct : 0) + (gd ? all.gold.value - gd.total : 0);
   const dayPctAll = baseAll ? dayAll / baseAll : 0;
   const spent = mc.totalSpent;
-  const budget = mc.budget, used = budget ? (spent - (mc.poolSpent || 0)) / budget : 0;   // same budget as This month in detail; yearly pools are not part of it
+  const budget = mc.budget, used = budget ? spent / budget : 0;   // same budget and same spending as This month in detail (yearly pools included)
   const bar = budget ? h('div', { class: 'kt-barrow' }, h('div', { class: 'kt-bar', role: 'img', 'aria-label': `${pct(used, 0)} of the budget spent` }, h('i', { style: { width: Math.min(100, Math.max(2, used * 100)).toFixed(1) + '%' } })), h('b', { class: 'kt-pctl' }, pct(used, 0))) : null;
-  const spentSub = h('span', { class: 'kt-one' }, (budget ? `${pct(used, 0)} of ${money(budget)} budget` : 'no budget income yet') + (mc.poolSpent > 0.5 ? ` · ${money(mc.poolSpent)} yearly pools` : '') + (mc.notCounted > 0 ? ` · ${money(mc.notCounted)} not counted` : ''));
+  const spentSub = h('span', { class: 'kt-one' }, (budget ? `${pct(used, 0)} of ${money(budget)} budget` : 'no budget income yet') + (mc.poolSpent > 0.5 ? ` · incl. ${money(mc.poolSpent)} yearly pools` : '') + (mc.notCounted > 0 ? ` · ${money(mc.notCounted)} not counted` : ''));
   const earnPerDay = all.cfTotal.perDay;
   return h('div', { class: 'kpis kpis-home span-12' },
     plan ? blueTile(italicValue(dress(tile('Investable balance', money(plan.current), h('span', null, `Invested so far ${money(plan.done)} this month`), { tone: plan.current >= 0 ? 'inv' : 'neg', sheet: () => showInvestable(plan) }), { kind: 'invest', ico: 'db' })))
       : dress(tile('Net monthly inflow', money(all.netMonthly), h('span', null, `${money(all.cfTotal.perMonth)} earned `, all.loans.monthlyInterest > 0 ? h('span', { class: 'neg' }, `− ${money(all.loans.monthlyInterest)} loan interest`) : '− ₹ 0 loan interest'), { tone: tone(all.netMonthly), href: '#/fixed/loans' }), { kind: 'invest', ico: 'db' }),
     dress(tile('Earning every day', money(earnPerDay), h('span', null, `${money(earnPerDay - all.loans.monthlyInterest / 30)} after `, h('span', { class: 'neg' }, `${money(all.loans.monthlyInterest / 30)} loan interest`)), { tone: 'pos', href: '#/fixed', pop: h('div', null, earningBody(all, false), h('p', null, h('a', { href: '#/fixed' }, 'Open Fixed income'))), sheet: () => openInfo('Earning every day', h('div', null, earningBody(all, true), h('p', null, h('a', { href: '#/fixed' }, 'Open Fixed income')))) }), { kind: 'earn', ico: 'up', trendDir: earnPerDay > 0 ? 'up' : null }),
     dress(tile('Markets today', anyDay ? sgn(dayAll) : '–', anyDay ? `${sgp(dayPctAll)} · shares, funds, ETFs, gold` : 'refresh prices to see', { tone: anyDay ? tone(dayAll) : '', href: '#/equity', pop: h('div', null, todayBody(all, (href) => { closeTiles(); location.hash = href; }), h('p', null, h('a', { href: '#/equity' }, 'Open Shares & funds'))), sheet: () => { const dlg = openInfo('Markets today', h('div', null, todayBody(all, (href) => { dlg.close(); location.hash = href; }), h('p', null, h('a', { href: '#/equity' }, 'Open Shares & funds')))); } }), { kind: anyDay ? (dayAll < 0 ? 'down' : 'up') : 'flat', ico: anyDay && dayAll < 0 ? 'down' : 'up', trendDir: anyDay && Math.abs(dayAll) > 0 ? (dayAll < 0 ? 'down' : 'up') : null }),
-    dress(tile('Spent this month', money(spent), spentSub, { tone: budget && spent - (mc.poolSpent || 0) > mc.totalReceived ? 'neg' : '', href: '#/flow', pop: spentBody(mc, spent), right: true }), { kind: 'spent', ico: 'wallet', extra: [bar] }));
+    dress(tile('Spent this month', money(spent), spentSub, { tone: budget && spent > mc.totalReceived ? 'neg' : '', href: '#/flow', pop: spentBody(mc, spent), right: true }), { kind: 'spent', ico: 'wallet', extra: [bar] }));
 }
 
 /** Short expense summary for the drop-down. */
@@ -792,7 +792,7 @@ function thisMonth(data, all, months) {
   const spend = mc.spend.filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount);
   const spent = mc.totalSpent, exp = mc.totalExpected, rec = mc.totalReceived;
   const bud = mc.budget, manual = mc.budgetSource === 'manual';   // the budget: interest income expected, or the amount fixed in Categories & budgets
-  const poolS = mc.poolSpent || 0, spentB = spent - poolS;   // spending from yearly pools is not measured against the monthly budget
+  const poolS = mc.poolSpent || 0, spentB = spent;   // the same spending and budget as Month in detail: yearly pool payments are money out of the month too
   const pend = Math.max(0, exp - rec), left = bud - spentB;
   const got = exp ? Math.min(1, rec / exp) : 0;
   const bar = (v, of, cls) => h('div', { class: 'pbar ' + (cls || '') }, h('span', { style: { width: (of > 0 ? Math.min(100, Math.max(0, (v / of) * 100)) : 0).toFixed(1) + '%' } }));
@@ -808,7 +808,7 @@ function thisMonth(data, all, months) {
     h('div', { class: 'md-track', role: 'img', 'aria-label': `Spent ${money(spentB)} of ${money(bud)} budget` + (up ? `; usually ${money(up.expectedNow)} by now` : '') },
       bar(spentB, bud, fillCls),
       up && bud > 0 ? h('i', { class: 'md-tick', style: { left: pos(up.expectedNow) }, title: `Usual by day ${day}: ${money(up.expectedNow)}` }) : null),
-    h('div', { class: 'md-sub' }, h('span', null, `Spent ${money(spentB)}`, bud ? ` · ${pct(spentB / bud, 0)}` : '', null), h('span', { title: manual ? 'Budget set by you in Categories & budgets' : 'Budget: the interest income expected this month' }, `Budget ${money(bud)}`, manual ? h('small', null, ' (set)') : null)),
+    h('div', { class: 'md-sub' }, h('span', null, `Spent ${money(spentB)}`, bud ? ` · ${pct(spentB / bud, 0)}` : '', poolS > 0.5 ? h('small', { title: 'Includes payments from yearly pools, the same as Month in detail' }, ` incl. ${money(poolS)} yearly pools`) : null), h('span', { title: manual ? 'Budget set by you in Categories & budgets' : 'Budget: the interest income expected this month' }, `Budget ${money(bud)}`, manual ? h('small', null, ' (set)') : null)),
     h('div', { class: 'md-stats' },
       h('div', null, h('small', null, 'Received'), h('b', { class: 'pos' }, money(rec))),
       pend > 0 ? h('div', null, h('small', null, 'To receive'), h('b', { class: 'warn' }, money(pend))) : null,
@@ -861,7 +861,7 @@ function thisMonth(data, all, months) {
   const ref = usualPace(data, mc, selMonth, isCur ? day : dim), usualBy = new Map(ref ? ref.lines.map((l) => [l.name, l]) : []);
   const monthDebits = data.ledger.filter((e) => e.debit > 0 && (e.date || '').slice(0, 7) === selMonth);
   const expensePanel = h('div', { class: 'md-panel md-expense' }, h('h3', { class: 'md-ph' }, 'Expenses'),
-    h('p', { class: 'big-line' }, h('b', null, money(spent)), h('span', { class: 'muted' }, ' spent'), poolS > 0.5 ? h('span', { class: 'muted', title: 'Yearly pools are judged against the whole year, not this month’s budget' }, ` · ${money(poolS)} of it from yearly pools`) : null),
+    h('p', { class: 'big-line' }, h('b', null, money(spent)), h('span', { class: 'muted' }, ' spent'), poolS > 0.5 ? h('span', { class: 'muted', title: 'Yearly pools are also judged against the whole year, under Budget → Yearly' }, ` · incl. ${money(poolS)} from yearly pools`) : null),
     spend.length ? hbars(spend.map((s) => { const u = usualBy.get(s.name), tone = u ? lineTone(s.amount, u.usualNow, u.kind) : null; return { label: s.name, value: s.amount, cats: s.cats, segs: N.rowParts(data, monthDebits, s.cats), mark: u && u.usualNow > 0 ? u.usualNow : 0, tone, note: u ? (u.usualNow > 0 ? `${s.name}: ${money(s.amount)} against a usual ${money(u.usualNow)}${isCur ? ' by day ' + day : ''}` : `${s.name}: ${money(s.amount)}, not usual in most months`) : null }; }), { fmt: money, colorIndex: 1, onClick: (x) => expenseDrill(selMonth, x.label, x.cats) }) : h('p', { class: 'empty' }, 'No expenses recorded in this month.'),
     spend.length ? needKey(usualBy.size ? (isCur ? 'usual by now' : 'usual') : null) : null,
     spend.length ? h('p', { class: 'md-hint' }, 'Tap a bar for details · ', h('a', { href: '#/flow' }, 'See where it went ›')) : null);

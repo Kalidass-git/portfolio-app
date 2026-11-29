@@ -18,10 +18,6 @@ let p = null; try {
   ok(Math.round(p.projected) === 31000 + 7000, 'month end: spent + usual rest of groceries (7,000)');
   ok(/ahead of your usual pace/.test(paceSentence(p, (v) => '₹' + Math.round(v), 8)) && /medical/.test(paceSentence(p, (v) => '₹' + Math.round(v), 8)), 'sentence names the reason');
   ok(usualPace({ ledger: led.filter((e) => e.date.startsWith('2026-09')), settings: {}, categories: [] }, mc, '2026-10', 8) === null, 'one earlier month is not enough: null');
-  // a yearly pool (yearly budget, no monthly one) is left out of the pace: no usual amount, not in the month end, not in "spent"
-  const pooled = { ...data, categoryList: [{ name: 'Medical', kind: 'expense', budget: 0, yearlyBudget: 50000 }] };
-  const pp = usualPace(pooled, mc, '2026-10', 8);
-  ok(pp && !pp.lines.some((l) => l.name === 'Medical') && pp.spent === 19000 && Math.round(pp.projected) === 19000 + 7000, 'yearly pools are left out of the usual pace, month end and spent');
 } catch (e) { bad++; console.log('FAIL threw', e.message); }
 ok(lineTone(500, 1000) === 'good' && lineTone(849, 1000) === 'good' && lineTone(850, 1000) === 'warn' && lineTone(1150, 1000) === 'warn' && lineTone(1151, 1000) === 'bad', 'tone: under 85% green, 85-115% amber, above 115% red');
 ok(lineTone(5000, 0, 'oneoff') === 'bad' && lineTone(5000, 0, 'steady') === null && lineTone(0, 1000) === null, 'tone: a one-off is red, nothing spent has no colour');

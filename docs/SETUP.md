@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.26.0 – Home and Month in detail show the same Left to spend
+
+Left to spend on Home now counts yearly pool payments, the same as the Month in detail page: budget (or interest income) minus everything that counts as spending this month. Both show the same figure (for example ₹14,710 left of ₹62,000, with ₹47,290 spent). The hero says "incl. ₹6,000 yearly pools" so you can see how much of it came from pools, and the usual pace, Month end and "ahead of usual pace" count them again. The Spent this month tile follows the same rule. This undoes the 9.25.0 change. Yearly pools are still tracked against the whole year under Budget → Yearly and on the year card. No data changes.
+
 ## Release 9.25.0 – Home: left to spend is the month's own money only
 
 Left to spend was already budget minus spending without yearly pools, but the usual pace behind it still counted them. So a pool payment (say ₹6,000 of Lifestyle) made "usual by now", **Month end** and the **ahead of usual pace** note look worse than the budget bar next to them. Now yearly pools are left out of all of those, so the card tells one story: this month's budget, what is spent against it, what is left.
