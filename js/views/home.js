@@ -746,12 +746,27 @@ function returnsCard(data, all, rets, cov) {
 function expenseDrill(month, label, cats) {
   const want = new Set((cats || []).map((c) => String(c).toLowerCase()));
   const rows = C.monthLedger(S.data, month).filter((e) => e.debit > 0 && want.has((e.category || '').toLowerCase()));
-  const list = C.byDescription(rows, 'debit'), total = list.reduce((a, r) => a + r.amount, 0);
+  const total = rows.reduce((a, r) => a + r.debit, 0), sp = N.needSplit(S.data, rows);
   const one = (cats || []).length === 1 ? cats[0] : '*';
+  // the split by need: a stacked bar, and a key whose lines filter the list below (tap again to show everything)
+  const parts = [['must', 'Must'], ['choice', 'Choice'], ['avoid', 'Avoidable'], ['none', 'Not tagged']];
+  let flt = null;
+  const listHost = h('div'), note = h('p', { class: 'note' });
+  const mini = (ps) => { const t = ps.reduce((a, x) => a + x.value, 0); return t > 0 ? h('span', { class: 'nd-mini', 'aria-hidden': 'true' }, ps.map((x) => h('i', { class: 'nd-' + x.key, style: { width: (x.value / t * 100) + '%' }, title: `${x.label}: ${money(x.value)}` }))) : null; };
+  const keys = parts.filter(([k]) => sp[k].count > 0).map(([k, l]) => h('button', { type: 'button', class: 'nd-key', 'aria-pressed': 'false', onclick: () => { flt = flt === k ? null : k; paint(); } },
+    h('i', { class: 'nd-dot nd-' + k }), h('span', null, l, h('small', null, `${sp[k].count} ${sp[k].count === 1 ? 'entry' : 'entries'} · ${pct(sp[k].amount / (total || 1), 0)}`)), h('b', null, money(sp[k].amount))));
+  const paint = () => {
+    const sel = flt ? N.entriesWith(S.data, rows, flt === 'none' ? null : flt) : rows, list = C.byDescription(sel, 'debit');
+    listHost.replaceChildren(list.length ? rowList(list.map((r) => ({ title: r.desc, sub: h('span', null, `${r.count} ${r.count === 1 ? 'entry' : 'entries'} · last ${shortDate(r.last)}`, mini(N.descParts(S.data, sel, r.desc))), value: h('span', { class: 'neg' }, money(r.amount)), valueSub: pct(r.share, 0) }))) : h('p', { class: 'empty' }, 'No entries in this month.'));
+    keys.forEach((el, i) => { const k = parts.filter(([x]) => sp[x].count > 0)[i][0]; el.setAttribute('aria-pressed', flt === k ? 'true' : 'false'); el.classList.toggle('on', flt === k); });
+    note.textContent = flt ? `Showing ${parts.find((x) => x[0] === flt)[1]} only. Tap it again to show everything.` : 'Added up by description. Money paid out only; transfers are left out. Tap a line above to see just that kind. Change tags in Month in detail.';
+  };
+  const bar = h('div', { class: 'nd-bar', role: 'img', 'aria-label': parts.map(([k, l]) => `${l} ${money(sp[k].amount)}`).join(', ') }, parts.map(([k, l]) => (sp[k].amount > 0 ? h('i', { class: 'nd-seg nd-' + k, style: { width: (sp[k].amount / (total || 1) * 100).toFixed(2) + '%' }, title: `${l}: ${money(sp[k].amount)}` }) : null)));
+  paint();
   const body = h('div', null,
     h('p', { class: 'summary-line' }, `${monthLabel(month, true)} · `, h('b', { class: 'neg' }, money(total)), ` · ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`),
-    list.length ? rowList(list.map((r) => ({ title: r.desc, sub: `${r.count} ${r.count === 1 ? 'entry' : 'entries'} · last ${shortDate(r.last)}`, value: h('span', { class: 'neg' }, money(r.amount)), valueSub: pct(r.share, 0) }))) : h('p', { class: 'empty' }, 'No entries in this month.'),
-    h('p', { class: 'note' }, 'Added up by description. Money paid out only; transfers are left out.'),
+    rows.length ? h('div', null, bar, h('div', { class: 'nd-legend' }, keys)) : null,
+    listHost, note,
     h('p', null, h('a', { href: `#/flow/detail?cat=${encodeURIComponent(one)}&dir=debit&m=${month}&view=${one === '*' ? 'cat' : 'desc'}` }, one === '*' ? 'See all expenses of this month' : 'See every entry')));
   if (window.matchMedia('(max-width: 700px)').matches) openInfo(label, body);
   else { const d = dialog(label, body, [{ label: 'Done', class: 'primary', onclick: (c) => c() }]); d.el.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('a[href]')) d.close(); }); }

@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.24.0 – Home: the split by need inside a bar's details
+
+Tap a bar in Home's Expenses and the details now start with the Must / Choice / Avoidable / Not tagged split: a stacked bar and a key with the amount, entries and share of each. Tap a line of the key to show just those entries in the list below (tap again for everything). Every description in the list has a thin bar showing its own split. Tags are still changed in Month in detail, so Home stays read-only for family. No data changes.
+
 ## Release 9.23.0 – Category bars coloured by need
 
 The expense bars on Home (This month in detail → Expenses) and on Month in detail (Where it went, by category and by description) are now coloured by the Must / Choice / Avoidable tags. A bar that mixes tags is split into coloured parts: green Must, amber Choice, red Avoidable, hatched grey Not tagged. Hover or long-press a part for its amount.
