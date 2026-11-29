@@ -5,6 +5,7 @@ import { mutate } from '../store.js';
 import { h, money, compact, pct, monthLabel, section, stat, table, dialog, setOptions, monthGroups, rowList, canEdit } from '../ui.js';
 import { hbars, barChart, donut, legend, usualKey } from '../charts.js';
 import { usualPace, lineTone } from '../spendpace.js';
+import * as N from '../needs.js';
 import { BANDS, HEAT_MAX, bandOf, monthInsight, periodMonths, monthRow, periodTotal, mixOf } from '../monthdetail.js';
 
 let period = 'this', ledgerOpen = false, whereBy = 'cat';
@@ -60,6 +61,55 @@ function saveCounts(picks) {
     for (const p of picks) { const k = String(p.key).toLowerCase(); if (p.other) { p.on ? on.add(k) : on.delete(k); } else { p.on ? off.delete(k) : off.add(k); } }
     d.settings.homeSpendOff = [...off]; d.settings.homeSpendExtra = [...on];
   });
+}
+
+/** Entries with their need chips. The owner taps Must / Choice / Avoidable (tap the lit one again to go back to the category default); family only reads. */
+function needList(title, list, note) {
+  const ed = canEdit(), cmap = N.categoryNeeds(S.data), shown = list.slice(0, 80);
+  const items = shown.map((e) => {
+    let own = N.NEED_KEYS.has(e.need) ? e.need : null; const dflt = N.defaultNeed(cmap, e.category);
+    const chips = N.NEEDS.map((n) => h('button', { type: 'button', class: 'chip-btn nd-chip nd-' + n.key, 'aria-pressed': 'false', title: n.hint, onclick: () => { own = own === n.key ? null : n.key; mutate((d) => N.setNeed(d, e.id, own)); paint(); } }, n.label));
+    const paint = () => chips.forEach((c, i) => { const k = N.NEEDS[i].key, on = (own || dflt) === k; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); c.classList.toggle('dflt', on && !own); });
+    paint();
+    return h('div', { class: 'nd-item' }, h('div', { class: 'nd-top' }, h('span', { class: 'nd-what' }, h('b', null, e.desc || e.category), h('small', null, `${e.date} · ${e.category}`)), h('b', { class: 'nd-amt' }, money(e.debit))),
+      ed ? h('div', { class: 'nd-chips' }, chips) : h('small', { class: 'muted' }, N.needLabel(own || dflt)));
+  });
+  dialog(title, h('div', { class: 'nd-list' },
+    note ? h('p', { class: 'note', style: { marginTop: 0 } }, note) : null,
+    shown.length ? items : h('p', { class: 'empty' }, 'Nothing here.'),
+    list.length > shown.length ? h('p', { class: 'note' }, `Showing the biggest ${shown.length} of ${list.length}. Tag these and open it again for the rest.`) : null,
+    ed ? h('p', { class: 'note' }, 'A lit chip with a dotted edge comes from the category default. Tap a chip to tag just this entry.') : null), [{ label: 'Done', class: 'primary', onclick: (c) => c() }]);
+}
+
+/** One default need and one monthly wants limit for each category that counts as spending. */
+function needDefaults(counted, spell) {
+  const cmap = N.categoryNeeds(S.data), rows = counted.map((x) => { const key = (x.cats && x.cats[0]) || x.name.toLowerCase(), cat = spell(key), cur = N.defaultNeed(cmap, cat), lim = (cmap.get(key) || {}).limit || 0;
+    const sel = h('select', { 'aria-label': x.name + ' default' }, h('option', { value: '' }, 'None'), ...N.NEEDS.map((n) => h('option', { value: n.key }, n.label)));
+    sel.value = cur || '';
+    const inp = h('input', { type: 'number', min: '0', step: '100', inputmode: 'numeric', placeholder: 'No limit', value: lim || '', 'aria-label': x.name + ' monthly limit for Choice and Avoidable' });
+    return { cat, cur, lim, sel, inp, name: x.name }; });
+  dialog('Defaults and limits', h('div', { class: 'form' },
+    h('p', { class: 'note', style: { marginTop: 0 } }, 'Pick what a category usually is. Entries you tag themselves keep their own tag. The limit is a monthly amount for the Choice and Avoidable part only.'),
+    h('div', { class: 'nd-defs' }, h('div', { class: 'nd-defs-h' }, h('span', null, 'Category'), h('span', null, 'Usually'), h('span', null, 'Limit a month')), rows.map((r) => h('div', { class: 'nd-def' }, h('span', null, r.name), r.sel, r.inp)))),
+  [{ label: 'Cancel', onclick: (c) => c() }, { label: 'Save', class: 'primary', onclick: (c) => { c(); mutate((d) => rows.forEach((r) => { const lim = Math.max(0, Number(r.inp.value) || 0), patch = {}; if ((r.sel.value || null) !== r.cur) patch.need = r.sel.value; if (lim !== r.lim) patch.limit = lim; if (Object.keys(patch).length) N.setCategory(d, r.cat, patch); })); } }]);
+}
+
+/** Needs and choices: the split, limits for the wants, what you keep buying and what cutting the avoidable would save. */
+function needsSection(data, entries, months, counted, spell, label) {
+  const ed = canEdit(), sp = N.needSplit(data, entries), n = months.length;
+  if (!(sp.total > 0)) return null;
+  const parts = [['must', 'Must'], ['choice', 'Choice'], ['avoid', 'Avoidable'], ['none', 'Not tagged']];
+  const open = (k) => needList(`${parts.find((p) => p[0] === k)[1]} · ${label}`, N.entriesWith(data, entries, k === 'none' ? null : k), k === 'none' ? 'These have no tag and no category default yet. Tag them so the split is true.' : (N.NEEDS.find((x) => x.key === k) || {}).hint);
+  const bar = h('div', { class: 'nd-bar', role: 'img', 'aria-label': parts.map(([k, l]) => `${l} ${money(sp[k].amount)}`).join(', ') }, parts.map(([k, l]) => (sp[k].amount > 0 ? h('i', { class: 'nd-seg nd-' + k, style: { width: (sp[k].amount / sp.total * 100).toFixed(2) + '%' }, title: `${l}: ${money(sp[k].amount)}` }) : null)));
+  const legend = h('div', { class: 'nd-legend' }, parts.filter(([k]) => sp[k].count > 0).map(([k, l]) => h('button', { type: 'button', class: 'nd-key', onclick: () => open(k) }, h('i', { class: 'nd-dot nd-' + k }), h('span', null, l, h('small', null, `${sp[k].count} ${sp[k].count === 1 ? 'entry' : 'entries'} · ${pct(sp[k].amount / sp.total, 0)}`)), h('b', null, money(sp[k].amount)))));
+  const w = N.wantsStatus(data, entries, n), hb = N.habits(data, entries, 5), sv = N.saving(data, entries, n), top = hb[0];
+  const tools = ed ? h('div', { class: 'chips-row' }, sp.none.count ? h('button', { type: 'button', class: 'chip-btn', onclick: () => open('none') }, `Tag the untagged (${sp.none.count})`) : null, h('button', { type: 'button', class: 'chip-btn', onclick: () => needDefaults(counted, spell) }, 'Defaults and limits')) : null;
+  return section(`Needs and choices · ${label}`, h('div', { class: 'nd' }, bar, legend, tools,
+    h('p', { class: 'note' }, 'Tap a line to see its entries. Must is what you could not avoid, Choice is fine but skippable, Avoidable is what you would skip next time. A category default fills in the entries you did not tag.'),
+    w.length ? h('div', null, h('h4', { class: 'md-sub-h' }, 'Limits for Choice and Avoidable'), w.map((r) => h('div', { class: 'nd-lim' }, h('div', { class: 'nd-lim-h' }, h('b', null, r.name), h('span', { class: r.used > 1 ? 'neg' : r.used > 0.8 ? 'warn' : 'muted' }, `${money(r.spent)} of ${money(r.limit)}`, r.left < 0 ? ` · ${money(-r.left)} over` : '')), h('div', { class: 'pbar ' + (r.used > 1 ? 'bad' : r.used > 0.8 ? 'warn' : 'good') }, h('span', { style: { width: Math.min(100, r.used * 100).toFixed(1) + '%' } }))))) : (ed ? h('p', { class: 'note' }, 'Set a monthly limit for Choice and Avoidable spending under “Defaults and limits” and it shows here.') : null),
+    hb.length ? h('div', null, h('h4', { class: 'md-sub-h' }, 'What you keep buying'), rowList(hb.map((x) => ({ title: x.desc, sub: `${x.count} ${x.count === 1 ? 'time' : 'times'} · about ${money(x.avg)} each · ${x.category}`, value: money(x.amount), valueSub: x.avoid > 0 ? money(x.avoid) + ' avoidable' : '' }))),
+      top && top.count > 1 ? h('p', { class: 'note' }, `You had “${top.desc}” ${top.count} times, ${money(top.amount)} in ${n === 1 ? 'the month' : n + ' months'}.`) : null) : null,
+    sv.avoid > 0 ? h('p', { class: 'nd-save' }, h('b', null, money(sv.avoid)), ` was avoidable${n > 1 ? ` over ${n} months` : ''}. Cutting it in half would save about `, h('b', { class: 'pos' }, money(sv.halfPerYear)), ' a year.') : null));
 }
 
 /** One tile per month of the year, coloured by how much of its limit was used. Tap a month to open it. */
@@ -143,6 +193,8 @@ export function render() {
         usualBy.size ? usualKey(cur === r0.month ? 'usual by now' : 'usual') : null, h('p', { class: 'note' }, 'Tap a bar to see its entries.'),
         left.length ? h('p', { class: 'note' }, `Left out: ${left.map((x) => `${x.name} ${money(x.amount)}`).join(', ')}. Change this under “What counts as spending”.`) : null]) : h('p', { class: 'empty' }, 'Nothing counted as spending.')),
     section(byDesc ? 'Share by description' : 'Share of spending', counted.length ? (() => { const items = byDesc ? descTop.slice(0, 8).map((r) => ({ label: r.desc, value: r.amount })).concat(descs.length > 8 ? [{ label: 'Everything else', value: descs.slice(8).reduce((a, r) => a + r.amount, 0) }] : []) : counted.map((x) => ({ label: x.name, value: x.amount })); return h('div', null, donut(items, { fmt: money, center: compact(tot.spent), sub: 'spent', size: 190 }), legend(items, { fmt: money })); })() : h('p', { class: 'empty' }, 'Nothing to show.'))));
+
+  root.append(needsSection(data, entries, months, counted, spell, single ? monthLabel(r0.month, true) : label) || '');
 
   // month table
   if (!single) {

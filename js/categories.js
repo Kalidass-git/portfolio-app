@@ -60,7 +60,7 @@ export function kindOf(data) {
 
 /** Make the list part of the data so it can be edited. */
 export function ensure(d) {
-  d.categoryList = categoryList(d).map((c) => ({ name: c.name, kind: c.kind, budget: c.budget || 0, ...(c.yearlyBudget > 0 ? { yearlyBudget: c.yearlyBudget } : {}) }));
+  d.categoryList = categoryList(d).map((c) => ({ name: c.name, kind: c.kind, budget: c.budget || 0, ...(c.yearlyBudget > 0 ? { yearlyBudget: c.yearlyBudget } : {}), ...(c.needDefault ? { needDefault: c.needDefault } : {}), ...(c.wantsLimit > 0 ? { wantsLimit: c.wantsLimit } : {}) }));
   d.categories = d.categories || [];
   return d.categoryList;
 }
@@ -122,6 +122,8 @@ export function merge(d, from, to) {
   for (const r of d.categories) if (lc(r.category) === lc(from)) r.category = target.name;
   const src = list.find((c) => lc(c.name) === lc(from));
   if (src && !target.budget && src.budget && src.kind === target.kind) target.budget = src.budget;
+  if (src && !target.needDefault && src.needDefault && src.kind === target.kind) target.needDefault = src.needDefault;
+  if (src && !target.wantsLimit && src.wantsLimit && src.kind === target.kind) target.wantsLimit = src.wantsLimit;
   if (src && !target.yearlyBudget && src.yearlyBudget && src.kind === target.kind) target.yearlyBudget = src.yearlyBudget;
   d.categoryList = list.filter((c) => lc(c.name) !== lc(from));
 }
