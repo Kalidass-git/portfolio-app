@@ -4,6 +4,7 @@
 // amount that had been paid by the same day, and the usual amount for the whole month. Lines that appear in less than half of the
 // months are one-offs: they are not expected, so when one shows up it is named as the reason for being ahead.
 import * as C from './calc.js';
+import { poolNames } from './categories.js';
 
 const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const dayOf = (d) => Number(String(d).slice(8, 10)) || 1;
@@ -26,7 +27,9 @@ function kindOf(byDay, total, present, n, day, dim) {
  */
 export function usualPace(data, mc, month, day, opts = {}) {
   const want = opts.months || 6;
-  const groups = mc.spend.concat(mc.lifestyle && mc.lifestyle.cats && mc.lifestyle.cats.length ? [mc.lifestyle] : []).filter((g) => g.cats && g.cats.length);
+  // yearly pools are judged against the whole year, not against a month's pace: left out of the usual amounts, the month end and the pace note
+  const pools = poolNames(data), isPool = (g) => g.cats.some((c) => pools.has(String(c).toLowerCase()));
+  const groups = mc.spend.concat(mc.lifestyle && mc.lifestyle.cats && mc.lifestyle.cats.length ? [mc.lifestyle] : []).filter((g) => g.cats && g.cats.length && !isPool(g));
   const hist = C.ledgerMonths(data).filter((m) => m < month).slice(-want);
   const per = hist.map((m) => {
     const rows = C.monthLedger(data, m).filter((e) => e.debit > 0);

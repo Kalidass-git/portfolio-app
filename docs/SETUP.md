@@ -150,6 +150,16 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.25.0 – Home: left to spend is the month's own money only
+
+Left to spend was already budget minus spending without yearly pools, but the usual pace behind it still counted them. So a pool payment (say ₹6,000 of Lifestyle) made "usual by now", **Month end** and the **ahead of usual pace** note look worse than the budget bar next to them. Now yearly pools are left out of all of those, so the card tells one story: this month's budget, what is spent against it, what is left.
+
+- The "+ ₹X yearly pools" note is gone from the card. The Expenses list says "₹X of it from yearly pools" next to the total, and the pools are judged on Income & expenses → Budget → Yearly and on the year card.
+- The Spent this month tile on Home turns red only when the month's own spending (without pools) is above what was received.
+- A pool line no longer has a usual tick or ▲ ≈ ▼ sign on its bar.
+
+No data changes.
+
 ## Release 9.24.0 – Home: the split by need inside a bar's details
 
 Tap a bar in Home's Expenses and the details now start with the Must / Choice / Avoidable / Not tagged split: a stacked bar and a key with the amount, entries and share of each. Tap a line of the key to show just those entries in the list below (tap again for everything). Every description in the list has a thin bar showing its own split. Tags are still changed in Month in detail, so Home stays read-only for family. No data changes.
