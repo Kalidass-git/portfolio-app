@@ -2241,3 +2241,8 @@ body.pi-dragging, body.pi-dragging * { cursor: grabbing !important; user-select:
 .ck:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .bk-need { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .bk-need-l { font-size: .78rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; } .bk-need .ck { min-height: 32px; padding: 3px 12px; font-size: .86rem; }
 .ctl-chips { padding: 2px 0; }
+
+/* bars coloured by need */
+.nk-sq { width: 10px !important; height: 10px !important; border-radius: 3px !important; display: inline-block; }
+.hbars .hb-seg.nd-must { background: var(--pos); } .hbars .hb-seg.nd-choice { background: var(--warn); } .hbars .hb-seg.nd-avoid { background: var(--neg); }
+.hb-g.good { color: var(--pos); } .hb-g.warn { color: var(--warn); } .hb-g.bad { color: var(--neg); } .md-key .hb-g { font-weight: 700; }

@@ -3,7 +3,7 @@ import { S } from '../store.js';
 import * as C from '../calc.js';
 import { mutate } from '../store.js';
 import { chipGroup, h, money, compact, pct, monthLabel, section, stat, table, dialog, setOptions, monthGroups, rowList, canEdit } from '../ui.js';
-import { hbars, barChart, donut, legend, usualKey } from '../charts.js';
+import { hbars, barChart, donut, legend, needKey } from '../charts.js';
 import { usualPace, lineTone } from '../spendpace.js';
 import * as N from '../needs.js';
 import { BANDS, HEAT_MAX, bandOf, monthInsight, periodMonths, monthRow, periodTotal, mixOf } from '../monthdetail.js';
@@ -186,9 +186,9 @@ export function render() {
   const byDesc = whereBy === 'desc';
   root.append(toggle, h('div', { class: 'grid2' },
     section(byDesc ? 'Where it went, by description' : 'Where it went', counted.length ? h('div', null, byDesc
-      ? [hbars(descTop.map((r) => ({ label: r.desc, value: r.amount, note: `${r.desc}: ${money(r.amount)} in ${r.count} ${r.count === 1 ? 'entry' : 'entries'}` })), { fmt: money, colorIndex: 1, onClick: (x) => linkDesc(x.label) }), descs.length > 15 ? h('p', { class: 'note' }, `Top 15 of ${descs.length} descriptions${descRest ? ', ' + money(descRest) + ' in the rest' : ''}.`) : null, h('p', { class: 'note' }, 'Tap a description to see its entries.')]
-      : [hbars(counted.map((x) => { const u = usualBy.get(x.name), tone = u ? lineTone(x.amount, u.usualNow, u.kind) : null; return { label: x.name, value: x.amount, mark: u && u.usualNow > 0 ? u.usualNow : 0, tone, note: u ? (u.usualNow > 0 ? `${x.name}: ${money(x.amount)} against a usual ${money(u.usualNow)}` : `${x.name}: ${money(x.amount)}, not usual in most months`) : null }; }), { fmt: money, colorIndex: 1, onClick: (x) => linkCat(x) }),
-        usualBy.size ? usualKey(cur === r0.month ? 'usual by now' : 'usual') : null, h('p', { class: 'note' }, 'Tap a bar to see its entries.'),
+      ? [hbars(descTop.map((r) => ({ label: r.desc, value: r.amount, segs: N.descParts(data, entries, r.desc), note: `${r.desc}: ${money(r.amount)} in ${r.count} ${r.count === 1 ? 'entry' : 'entries'}` })), { fmt: money, colorIndex: 1, onClick: (x) => linkDesc(x.label) }), descs.length > 15 ? h('p', { class: 'note' }, `Top 15 of ${descs.length} descriptions${descRest ? ', ' + money(descRest) + ' in the rest' : ''}.`) : null, needKey(), h('p', { class: 'note' }, 'Tap a description to see its entries.')]
+      : [hbars(counted.map((x) => { const u = usualBy.get(x.name), tone = u ? lineTone(x.amount, u.usualNow, u.kind) : null; return { label: x.name, value: x.amount, segs: N.rowParts(data, entries, x.cats || [x.name.toLowerCase()]), mark: u && u.usualNow > 0 ? u.usualNow : 0, tone, note: u ? (u.usualNow > 0 ? `${x.name}: ${money(x.amount)} against a usual ${money(u.usualNow)}` : `${x.name}: ${money(x.amount)}, not usual in most months`) : null }; }), { fmt: money, colorIndex: 1, onClick: (x) => linkCat(x) }),
+        needKey(usualBy.size ? (cur === r0.month ? 'usual by now' : 'usual') : null), h('p', { class: 'note' }, 'Bar colour is the need tag. The sign beside the amount compares it with the usual. Tap a bar to see its entries.'),
         left.length ? h('p', { class: 'note' }, `Left out: ${left.map((x) => `${x.name} ${money(x.amount)}`).join(', ')}. Change this under “What counts as spending”.`) : null]) : h('p', { class: 'empty' }, 'Nothing counted as spending.')),
     section(byDesc ? 'Share by description' : 'Share of spending', counted.length ? (() => { const items = byDesc ? descTop.slice(0, 8).map((r) => ({ label: r.desc, value: r.amount })).concat(descs.length > 8 ? [{ label: 'Everything else', value: descs.slice(8).reduce((a, r) => a + r.amount, 0) }] : []) : counted.map((x) => ({ label: x.name, value: x.amount })); return h('div', null, donut(items, { fmt: money, center: compact(tot.spent), sub: 'spent', size: 190 }), legend(items, { fmt: money })); })() : h('p', { class: 'empty' }, 'Nothing to show.'))));
 

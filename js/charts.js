@@ -58,7 +58,9 @@ export function hbars(rows, { fmt = (v) => v, max, colorIndex = 0, onClick } = {
   const glyph = { good: '▼', warn: '≈', bad: '▲' };
   return h('ul', { class: 'hbars' }, rows.map((r) => h('li', { class: onClick ? 'click' : '', title: r.note || null, onclick: onClick ? () => onClick(r) : null },
     h('span', { class: 'hb-label' }, r.label),
-    h('span', { class: 'hb-track' + (r.mark > 0 ? ' mk' : '') }, h('span', { class: 'hb-fill' + (r.tone ? ' ' + r.tone : ''), style: { width: Math.max(1.5, (r.value / m) * 100) + '%', background: r.tone ? null : color(r.ci ?? colorIndex) } }),
+    h('span', { class: 'hb-track' + (r.mark > 0 ? ' mk' : '') }, r.segs && r.segs.length
+      ? h('span', { class: 'hb-stack', style: { width: Math.max(1.5, (r.value / m) * 100) + '%' } }, r.segs.map((sg) => h('span', { class: 'hb-seg nd-' + sg.key, style: { width: (sg.value / r.segs.reduce((a, x) => a + x.value, 0)) * 100 + '%' }, title: `${r.label} · ${sg.label}: ${fmt(sg.value)}` })))
+      : h('span', { class: 'hb-fill' + (r.tone ? ' ' + r.tone : ''), style: { width: Math.max(1.5, (r.value / m) * 100) + '%', background: r.tone ? null : color(r.ci ?? colorIndex) } }),
       r.mark > 0 ? h('i', { class: 'hb-mark', style: { left: Math.min(100, (r.mark / m) * 100) + '%' }, 'aria-hidden': 'true' }) : null),
     h('span', { class: 'hb-val' }, fmt(r.value), r.tone ? h('small', { class: 'hb-g ' + r.tone, 'aria-label': { good: 'under the usual', warn: 'near the usual', bad: 'above the usual' }[r.tone] }, ' ' + glyph[r.tone]) : null))));
 }
@@ -364,6 +366,12 @@ export function stackedArea({ labels, series, fmt = (v) => v, height = 240, widt
   }
   root.append(hit);   // on top of the areas, so taps and hover reach it (it was never added, so tapping a colour did nothing)
   return h('div', { class: 'chart-box' }, root, series.length > 1 ? h('ul', { class: 'legend inline' }, series.map((s, i) => h('li', onSelect ? { style: { cursor: 'pointer' }, onclick: () => onSelect(s) } : null, h('i', { style: { background: col(s, i) } }), h('span', { class: 'lg-name' }, s.name)))) : null);
+}
+
+/** The key under bars coloured by need: Must / Choice / Avoidable / Not tagged, and (when the bars carry a usual tick) the tick and the under / near / above signs beside the amount. */
+export function needKey(tickText = null) {
+  return h('div', { class: 'md-key nk', 'aria-hidden': 'true' }, [['must', 'Must'], ['choice', 'Choice'], ['avoid', 'Avoidable'], ['none', 'Not tagged']].map(([k, l]) => h('span', null, h('i', { class: 'nk-sq nd-' + k }), l)),
+    tickText ? [h('span', null, h('i', { class: 't' }), tickText), h('span', null, h('b', { class: 'hb-g good' }, '▼'), 'under'), h('span', null, h('b', { class: 'hb-g warn' }, '≈'), 'near'), h('span', null, h('b', { class: 'hb-g bad' }, '▲'), 'above')] : null);
 }
 
 /** The one-line key under bars that carry a usual-amount tick and a green / amber / red colour. */

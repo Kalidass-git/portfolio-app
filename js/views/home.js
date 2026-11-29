@@ -3,12 +3,13 @@ import { evalAlerts, lineAlertsAuto } from '../watch.js';
 import { S, mutate } from '../store.js';
 import * as C from '../calc.js';
 import { tapSheet, h, money, compact, pct, dateStr, monthLabel, section, stat, monthPicker, rowList, kpi, dateChip, btn, canEdit, dec, toast, dialog, icon as uiIcon, withMask } from '../ui.js';
-import { strip, legend, hbars, lineChart, donut, spark, color, riskColor } from '../charts.js';
+import { strip, legend, hbars, lineChart, donut, spark, color, riskColor, needKey } from '../charts.js';
 import * as R from '../risk.js';
 import { usualPace, paceSentence, lineTone } from '../spendpace.js';
 import { monthReport, statusOf } from '../budgetreport.js';
 import { budgetLines } from '../categories.js';
 import { claimSummary } from '../claims.js';
+import * as N from '../needs.js';
 import { pools as yearPools, yearOutlook, interestIdeas } from '../yearcover.js';
 import { rateHistory, ageText } from './gold.js';
 import { GROUPS } from './groupmix.js';
@@ -843,10 +844,11 @@ function thisMonth(data, all, months) {
     isCur ? toReceiveExtras(data, all, mc) : null);
   // what each line usually is by this day (this month) or over the whole month (a finished month), from the earlier months
   const ref = usualPace(data, mc, selMonth, isCur ? day : dim), usualBy = new Map(ref ? ref.lines.map((l) => [l.name, l]) : []);
+  const monthDebits = data.ledger.filter((e) => e.debit > 0 && (e.date || '').slice(0, 7) === selMonth);
   const expensePanel = h('div', { class: 'md-panel md-expense' }, h('h3', { class: 'md-ph' }, 'Expenses'),
     h('p', { class: 'big-line' }, h('b', null, money(spent)), h('span', { class: 'muted' }, ' spent')),
-    spend.length ? hbars(spend.map((s) => { const u = usualBy.get(s.name), tone = u ? lineTone(s.amount, u.usualNow, u.kind) : null; return { label: s.name, value: s.amount, cats: s.cats, mark: u && u.usualNow > 0 ? u.usualNow : 0, tone, note: u ? (u.usualNow > 0 ? `${s.name}: ${money(s.amount)} against a usual ${money(u.usualNow)}${isCur ? ' by day ' + day : ''}` : `${s.name}: ${money(s.amount)}, not usual in most months`) : null }; }), { fmt: money, colorIndex: 1, onClick: (x) => expenseDrill(selMonth, x.label, x.cats) }) : h('p', { class: 'empty' }, 'No expenses recorded in this month.'),
-    spend.length && usualBy.size ? h('div', { class: 'md-key', 'aria-hidden': 'true' }, h('span', null, h('i', { class: 't' }), isCur ? 'usual by now' : 'usual'), h('span', null, h('i', { class: 'g' }), 'under'), h('span', null, h('i', { class: 'w' }), 'near'), h('span', null, h('i', { class: 'r' }), 'above')) : null,
+    spend.length ? hbars(spend.map((s) => { const u = usualBy.get(s.name), tone = u ? lineTone(s.amount, u.usualNow, u.kind) : null; return { label: s.name, value: s.amount, cats: s.cats, segs: N.rowParts(data, monthDebits, s.cats), mark: u && u.usualNow > 0 ? u.usualNow : 0, tone, note: u ? (u.usualNow > 0 ? `${s.name}: ${money(s.amount)} against a usual ${money(u.usualNow)}${isCur ? ' by day ' + day : ''}` : `${s.name}: ${money(s.amount)}, not usual in most months`) : null }; }), { fmt: money, colorIndex: 1, onClick: (x) => expenseDrill(selMonth, x.label, x.cats) }) : h('p', { class: 'empty' }, 'No expenses recorded in this month.'),
+    spend.length ? needKey(usualBy.size ? (isCur ? 'usual by now' : 'usual') : null) : null,
     spend.length ? h('p', { class: 'md-hint' }, 'Tap a bar for details · ', h('a', { href: '#/flow' }, 'See where it went ›')) : null);
   // budget spending: only the categories that have a MONTHLY budget (Expenses → Categories), this month's spending against it.
   // Yearly budgets are not spread over 12 months here; they stay on Income & expenses → Budget → Yearly.

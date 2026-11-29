@@ -27,4 +27,10 @@ N.setCategory(data, 'Food', { need: '', limit: 0 }); ok(!('needDefault' in data.
 // merge keeps a default
 N.setCategory(data, 'Shopping', { need: 'avoid' }); CAT.add(data, { name: 'Gifts' }); CAT.merge(data, 'Shopping', 'Gifts');
 ok(CAT.categoryList(data).find((c) => c.name === 'Gifts').needDefault === 'avoid', 'merge keeps the need default');
+// coloured bars
+const dd = { ...data, categoryList: data.categoryList.map((c) => (c.name === 'Food' ? { ...c, needDefault: 'choice' } : c)) };
+const rp = N.rowParts(dd, dd.ledger, ['food']);
+ok(rp.map((x) => x.key + x.value).join() === 'must90,choice100,avoid120', 'row parts by need: ' + JSON.stringify(rp));
+ok(N.rowParts(dd, dd.ledger, ['gifts']).map((x) => x.key).join() === 'avoid', 'a category default colours its entries');
+ok(N.descParts(dd, dd.ledger, 'Tea outside').reduce((a, x) => a + x.value, 0) === 310, 'description parts add up');
 console.log(bad ? bad + ' failed' : 'needs ok'); process.exit(bad ? 1 : 0);

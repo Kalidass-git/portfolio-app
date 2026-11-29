@@ -49,6 +49,17 @@ export function entriesWith(data, entries, need) {
   return entries.filter((e) => (needOf(e, cmap) || null) === need).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.debit - a.debit));
 }
 
+/** The Must / Choice / Avoidable / Not tagged amounts of the entries in these categories (lower-case keys), for the coloured bars: [{ key, label, value }]. */
+export function rowParts(data, entries, cats) {
+  const set = new Set((cats || []).map(lc)), sp = needSplit(data, entries.filter((e) => set.has(lc(e.category))));
+  return [['must', 'Must'], ['choice', 'Choice'], ['avoid', 'Avoidable'], ['none', 'Not tagged']].map(([key, label]) => ({ key, label, value: sp[key].amount })).filter((p) => p.value > 0);
+}
+
+/** Same, for the entries with one description. */
+export function descParts(data, entries, desc) {
+  return rowParts(data, entries.filter((e) => lc(e.desc) === lc(desc)).map((e) => ({ ...e, category: '*' })), ['*']);
+}
+
 /** The things you keep buying that were a Choice or Avoidable: { desc, category, count, amount, avg, avoid } by description, biggest first. */
 export function habits(data, entries, n = 5) {
   const cmap = categoryNeeds(data), by = new Map();
