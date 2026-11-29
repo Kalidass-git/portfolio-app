@@ -150,6 +150,14 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.22.0 – Need chips: clear colours, in Add transaction and Add many
+
+- **Colours fixed.** Must is green, Choice is amber, Avoidable is red. Before you pick, each chip shows its own colour; once one is picked it turns solid and the other two go grey. Tap the picked one again to clear it (the category default applies). A dotted edge means the choice comes from the category default.
+- **Add / Edit transaction.** "Was it a need?" is now three chips instead of a drop-down.
+- **Add many.** Each expense line has the same chips under it (Need, optional). Income lines do not show them.
+
+No data changes.
+
 ## Release 9.21.0 – Month in detail: Must, Choice and Avoidable
 
 Month in detail has a new card, **Needs and choices**, so you can see how much of your spending you could not avoid and how much you could.

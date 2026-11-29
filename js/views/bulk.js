@@ -4,7 +4,8 @@
 import { S, mutate } from '../store.js';
 import * as C from '../calc.js';
 import * as CAT from '../categories.js';
-import { h, money, dialog, toast, setOptions, typeahead, fieldIcon, btn } from '../ui.js';
+import { h, money, dialog, toast, setOptions, typeahead, fieldIcon, btn, chipGroup } from '../ui.js';
+import { NEEDS, NEED_KEYS } from '../needs.js';
 import { categoryOptions, NEW } from './cash.js';
 
 const TYPES = { debit: ['Expense', 'down', 'neg'], credit: ['Income', 'up', 'pos'] };
@@ -37,8 +38,10 @@ export function bulkForm(preset = {}) {
   const addRow = (from) => {
     const r = { type: (from && from.type) || preset.kind || 'debit' };
     const typeBtn = h('button', { type: 'button', class: 'bk-type', 'aria-label': 'Switch between expense and income' });
-    const setType = (t) => { r.type = t; const [lab, ic, cls] = TYPES[t]; typeBtn.className = 'bk-type ' + cls; typeBtn.replaceChildren(fieldIcon(ic), lab); const keep = r.cat && r.cat.value; if (r.cat) { setOptions(r.cat, [{ value: '', label: 'Category…' }, ...catChoices(t)], keep); } refresh(); };
+    const setType = (t) => { r.type = t; const [lab, ic, cls] = TYPES[t]; typeBtn.className = 'bk-type ' + cls; typeBtn.replaceChildren(fieldIcon(ic), lab); if (r.needCell) { r.needCell.style.display = t === 'debit' ? '' : 'none'; if (t !== 'debit') r.need.set(''); } const keep = r.cat && r.cat.value; if (r.cat) { setOptions(r.cat, [{ value: '', label: 'Category…' }, ...catChoices(t)], keep); } refresh(); };
     typeBtn.onclick = () => setType(r.type === 'debit' ? 'credit' : 'debit');
+    r.need = chipGroup({ options: NEEDS.map((n) => ({ value: n.key, label: n.label, hint: n.hint })), label: 'Was it a need?' });
+    r.needCell = h('div', { class: 'bk-need' }, h('span', { class: 'bk-need-l' }, 'Need (optional)'), r.need.el);
     r.date = h('input', { type: 'date', value: from ? from.date.value : (preset.date || C.todayISO()), 'aria-label': 'Date' });
     r.acct = h('select', { 'aria-label': 'Account' }); setOptions(r.acct, accts, from ? from.acct.value : (preset.acct || accts[0].value));
     r.desc = h('input', { type: 'text', placeholder: 'Description', autocomplete: 'off', 'aria-label': 'Description' });
@@ -52,7 +55,7 @@ export function bulkForm(preset = {}) {
     r.amount.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && r === rows[rows.length - 1])) && r.amount.value !== '') { e.preventDefault(); const nr = addRow(r); nr.desc.focus(); } else if (e.key === 'Enter') e.preventDefault(); });
     const del = h('button', { type: 'button', class: 'bk-del', 'aria-label': 'Remove this line', title: 'Remove this line', onclick: () => { if (rows.length === 1) { r.desc.value = ''; r.amount.value = ''; r.cat.value = ''; refresh(); return; } rows.splice(rows.indexOf(r), 1); r.el.remove(); refresh(); } }, '✕');
     r.el = h('div', { class: 'bk-row' }, h('div', { class: 'bk-cell bk-t', 'data-l': 'Type' }, typeBtn), h('div', { class: 'bk-cell', 'data-l': 'Date' }, r.date), h('div', { class: 'bk-cell', 'data-l': 'Account' }, r.acct),
-      Object.assign(descCell, { }), h('div', { class: 'bk-cell', 'data-l': 'Category' }, r.cat), h('div', { class: 'bk-cell bk-amt', 'data-l': 'Amount (₹)' }, r.amount), del);
+      Object.assign(descCell, { }), h('div', { class: 'bk-cell', 'data-l': 'Category' }, r.cat), h('div', { class: 'bk-cell bk-amt', 'data-l': 'Amount (₹)' }, r.amount), del, r.needCell);
     descCell.dataset.l = 'Description';
     rows.push(r); list.append(r.el); setType(r.type);
     refresh(); return r;
@@ -77,7 +80,7 @@ export function bulkForm(preset = {}) {
         let category = r.cat.value;
         if (category.toLowerCase() === 'transfer') category = CAT.add(d, { name: 'Transfer', kind: 'transfer' });
         const amt = Number(r.amount.value), desc = r.desc.value.trim();
-        d.ledger.push({ id: ++id, acct: r.acct.value, date: r.date.value, desc, debit: r.type === 'debit' ? amt : 0, credit: r.type === 'credit' ? amt : 0, category });
+        d.ledger.push({ id: ++id, acct: r.acct.value, date: r.date.value, desc, debit: r.type === 'debit' ? amt : 0, credit: r.type === 'credit' ? amt : 0, category, ...(r.type === 'debit' && NEED_KEYS.has(r.need.get()) ? { need: r.need.get() } : {}) });
         if (!d.categories.some((c) => c.desc.toLowerCase() === desc.toLowerCase())) d.categories.push({ desc, category, type: r.type === 'credit' ? 'Income' : 'Expense' });
       }
     });

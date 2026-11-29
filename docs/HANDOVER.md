@@ -48,6 +48,10 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.22.0
+
+- ui.js `chipGroup({options, value, dflt, onChange})` (classes `.ck`, `.ck-must/choice/avoid`, `.has-sel` greys the others) and a formDialog field type `'chips'` (hidden input holds the value). Used by txnForm (`need`), bulk.js (`r.need`, saved as `need` on expense lines) and monthdetail `needList`.
+
 ## State after 9.21.0
 
 - js/needs.js (pure): `needOf` (entry `need` > category `needDefault` > built-in Must lines rent/utilities/medical/family budget > null), `needSplit`, `entriesWith`, `habits`, `wantsStatus` (monthly `wantsLimit` x months), `saving`, `setNeed`, `setCategory`. categories.js `ensure` and `merge` carry `needDefault` and `wantsLimit`.
