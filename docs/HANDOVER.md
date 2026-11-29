@@ -48,6 +48,10 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.25.0
+
+- spendpace.js `usualPace` drops pool lines (`poolNames`, same rule as calc.js `poolSpent`: any cat of the line is a pool), so `spent`, `expectedNow`, `projected` and the lines are monthly-only and agree with the hero (`bud - (spent - poolS)`). Home no longer prints the pools in the hero.
+
 ## State after 9.24.0
 
 - home.js `expenseDrill`: `N.needSplit` bar + `.nd-key` buttons that filter the description list (`N.entriesWith`), `.nd-mini` per-description bars (`N.descParts`). Read-only.
