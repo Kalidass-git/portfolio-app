@@ -150,6 +150,17 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.21.0 – Month in detail: Must, Choice and Avoidable
+
+Month in detail has a new card, **Needs and choices**, so you can see how much of your spending you could not avoid and how much you could.
+
+- **Tags.** Each expense can be **Must**, **Choice** or **Avoidable**. Set it in Add / Edit transaction ("Was it a need?"), or tap the chips in the lists on this card. A category can have a default (**Defaults and limits**), so only the odd ones need a tag: tea for a headache is a Must, tea with friends is Avoidable. Rent, Utilities, Medical and Groceries are Must without any setting. Everything else shows as **Not tagged** until you say.
+- **The split.** A bar and four lines (Must, Choice, Avoidable, Not tagged). Tap a line to see its entries and change their tags. **Tag the untagged** lists the ones without a tag.
+- **Limits for Choice and Avoidable.** A monthly limit per category for the Choice and Avoidable part only (Defaults and limits). It shows used / over, and is multiplied by the months when you look at a year.
+- **What you keep buying.** The top five repeat Choice and Avoidable descriptions with the count, the average and the total, for example "Tea outside, 5 times, about ₹40 each". Under it: what the avoidable spending was and what cutting it in half would save in a year.
+
+Home is not changed. Family sees the card read-only. Nothing in your data changes until you tag something: the new fields (`need` on an entry, `needDefault` and `wantsLimit` on a category) are optional.
+
 ## Release 9.20.0 – Home year card: tap a bar for the detail
 
 Tap the Interest or the Spending bar (or its row) on the year card. A bottom sheet on a phone, a popup on a computer, shows what is behind the figure: interest by source, received and still to come by month; spending by category and by month, the usual regular month and months left, and each yearly pool still unspent. No data changes.
