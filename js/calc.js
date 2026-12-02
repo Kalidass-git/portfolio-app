@@ -1327,6 +1327,36 @@ export function loanDues(data, asOf) {
 /** A difference smaller than this (₹) between what bonds should have paid and what the bank shows is ignored. */
 export const BANK_TOLERANCE = 300;
 /**
+ * The same bank check for any month up to today, so a month does not stop being checked the day it ends.
+ * Home and Month in detail count a bond as received once its due date has come; this is the cross-check against the bank, in total.
+ * Money the bank credits a day or two late lands in the next month (a payment due on the 30th, credited on the 2nd):
+ * a shortfall is covered by what the next month's bank credits hold above that month's own dues so far, and the same money is not counted twice
+ * (it is taken off the later month's credits). Returns null when nothing was due (or the month is in the future), otherwise
+ * { month, due, credited (the bank in this month), late (credited early next month, covers part of the gap), gap, short, dueBonds, credits, lateCredits }.
+ */
+export function bondBankCheck(data, all, month, mcOf = (m) => monthCashflow(data, all, m)) {
+  const asOf = all.asOf, cur = monthKey(asOf);
+  if (month > cur) return null;
+  const lineOf = (mc) => (mc.income || []).find((x) => x.bonds);
+  const dueOf = (mc) => { const l = lineOf(mc); return l ? sum(l.bonds.filter((b) => b.received > 0.5), (b) => b.expected) : 0; };
+  const creditOf = (mc) => { const l = lineOf(mc); return l ? l.bankCredit || 0 : 0; };
+  const spare = (mc) => Math.max(0, creditOf(mc) - dueOf(mc));
+  const mc = mcOf(month), line = lineOf(mc);
+  if (!line) return null;
+  const due = dueOf(mc);
+  if (!(due > 0.5)) return null;
+  const prevMc = mcOf(addMonths(month + '-01', -1).slice(0, 7)), nextKey = addMonths(month + '-01', 1).slice(0, 7);
+  const carryIn = Math.min(Math.max(0, dueOf(prevMc) - creditOf(prevMc)), spare(mc));   // this month's early credits that belong to last month's dues
+  const own = creditOf(mc) - carryIn, gap0 = due - own;
+  const nextMc = nextKey <= cur ? mcOf(nextKey) : null;
+  const late = nextMc ? Math.min(Math.max(0, gap0), spare(nextMc)) : 0;
+  const gap = gap0 - late, lateRows = [];
+  if (late > 0.5 && nextMc) { const l2 = lineOf(nextMc); for (const r of (l2 && l2.bankRows) || []) lateRows.push(r); }
+  const dueBonds = line.bonds.filter((b) => b.received > 0.5).map((b) => ({ name: b.name, holder: b.holder, due: b.due, expected: b.expected })).sort((a, b) => (a.due < b.due ? -1 : 1));
+  return { month, due, credited: own, late, carryIn, gap, short: gap >= BANK_TOLERANCE, dueBonds, credits: line.bankRows || [], lateCredits: lateRows };
+}
+
+/**
  * Current month only: bond interest whose due date has passed counts as received on Home, whatever the bank says. This checks it against the bank in total:
  * everything due so far this month against everything the bank has credited under "Income Bond" this month. No credit is matched to a bond by amount, date or description,
  * since those vary. When the bank shows BANK_TOLERANCE (300) or more less than what is due, `short` is true: the difference is not credited yet, or its bank entry is missing.

@@ -15,6 +15,7 @@ import { rateHistory, ageText } from './gold.js';
 import { GROUPS } from './groupmix.js';
 import { allocationBody } from './allocview.js';
 import { monthPlan } from '../monthinvest.js';
+import { bankChecks, bankCheckBlock } from './bankcheck.js';
 import { openInfo } from '../mobilebar.js';
 import { refresh as refreshPrices, agoText } from './equity.js';
 import * as P from '../projector.js';
@@ -413,18 +414,6 @@ function pendingBonds(bonds, month) {
   draw();
   dialog('Bond interest, ' + monthLabel(month, true), body, [{ label: 'Done', class: 'primary', onclick: (c) => c() }]);
 }
-/** Current month: bond interest due so far against what the bank has credited under Income Bond, in total (nothing is matched bond by bond). */
-function bankGapDialog(g) {
-  const dueRows = g.dueBonds.map((b) => ({ title: b.name, sub: `${b.holder ? b.holder + ' · ' : ''}due ${shortDate(b.due)}`, value: money(b.expected) }));
-  const credRows = g.credits.map((c) => ({ title: c.desc || 'Bank credit', sub: shortDate(c.date), value: h('span', { class: 'pos' }, money(c.amount)) }));
-  dialog('Bond interest and the bank, ' + monthLabel(C.monthKey(S.all.asOf), true), h('div', null,
-    h('div', { class: 'trio' }, h('div', null, h('span', { class: 'mini-title' }, 'Due so far'), h('b', null, money(g.due))), h('div', null, h('span', { class: 'mini-title' }, 'In the bank'), h('b', null, money(g.credited))),
-      h('div', null, h('span', { class: 'mini-title' }, g.gap >= 0 ? 'Not in bank' : 'Bank has more'), h('b', { class: g.short ? 'warn' : 'pos' }, money(Math.abs(g.gap))))),
-    h('h4', { style: { margin: '10px 0 4px' } }, 'Due so far'), dueRows.length ? rowList(dueRows) : h('p', { class: 'empty' }, 'Nothing yet.'),
-    h('h4', { style: { margin: '10px 0 4px' } }, 'Bank credits under Income Bond'), credRows.length ? rowList(credRows) : h('p', { class: 'empty' }, 'No Income Bond credit in the bank this month.'),
-    h('p', { class: 'note' }, 'Home counts a bond as received once its due date has passed. This is a cross-check of the totals for this month only: what is due so far against everything the bank credited as Income Bond. No credit is tied to a particular bond. ' + (g.short ? 'The difference is either not credited yet, or its bank entry has not been made. ' : 'The difference is small, so nothing is flagged. ') + 'A difference under ₹' + C.BANK_TOLERANCE + ' is ignored. It is not added to the totals above.')),
-  [{ label: 'Done', class: 'primary', onclick: (c) => c() }]);
-}
 /** A card the person can tap for the working behind a figure. */
 const tapStat = (label, val, sub, cls, onClick) => h('div', { class: 'stat tappable', role: 'button', tabindex: '0', onclick: onClick, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } },
   h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value ' + (cls || '') }, val), h('div', { class: 'stat-sub' }, sub));
@@ -776,13 +765,10 @@ function expenseDrill(month, label, cats) {
  * Current month only, under Income: the cross-check of this month's bond interest against the
  * bank's Income Bond credits, in total (nothing is matched bond by bond; a difference under ₹300 is ignored).
  */
-function toReceiveExtras(data, all, mc) {
-  const month = C.monthKey(all.asOf);
-  const bankGap = C.bondBankGap(mc, month, all.asOf);
-  return h('div', { class: 'to-receive' },
-    bankGap ? (bankGap.short
-      ? h('div', { class: 'bank-gap' }, rowList([{ title: 'Income Bond · not in the bank yet', sub: `due so far ${money(bankGap.due)}, bank shows ${money(bankGap.credited)} · tap for details`, onClick: () => bankGapDialog(bankGap), value: h('span', { class: 'warn' }, money(bankGap.gap)), valueSub: h('span', { class: 'warn' }, 'to check') }]))
-      : h('p', { class: 'note bank-ok' }, '✓ Bank check: ', money(bankGap.due), ' of bond interest due so far, ', money(bankGap.credited), ' credited. ', h('a', { href: 'javascript:void 0', onclick: (e) => { e.preventDefault(); bankGapDialog(bankGap); } }, 'Details'))) : null);
+function toReceiveExtras(data, all, mc, month) {
+  const cur = C.monthKey(all.asOf), prev = C.addMonths(cur + '-01', -1).slice(0, 7), res = bankChecks(data, all, month === cur ? [prev, cur] : [month]);
+  // a month that ended with bond interest still missing from the bank keeps showing until the money arrives; otherwise the quiet check for the month shown
+  return h('div', { class: 'to-receive' }, res && res.short.length ? bankCheckBlock(res) : bankCheckBlock(bankChecks(data, all, [month])));
 }
 let budgetSub = 'monthly';   // Budget list: monthly budgets or yearly pools (kept for this visit)
 let monthTab = 'expenses';   // which list shows under the month summary on Home (kept for this visit)
@@ -856,7 +842,7 @@ function thisMonth(data, all, months) {
         : isCur && canEdit() && (r.expected - r.received > 1 || ((data.manualMonthlyIncome || []).find((x) => x.name === r.name) || {}).paidMonths?.includes(selMonth)) ? () => fixIncome(r.name, selMonth) : null,
       valueSub: r.expected - r.received > 0 ? h('span', { class: 'warn' }, money(r.expected - r.received) + ' pending') : '✓ received',
     }))),
-    isCur ? toReceiveExtras(data, all, mc) : null);
+    toReceiveExtras(data, all, mc, selMonth));
   // what each line usually is by this day (this month) or over the whole month (a finished month), from the earlier months
   const ref = usualPace(data, mc, selMonth, isCur ? day : dim), usualBy = new Map(ref ? ref.lines.map((l) => [l.name, l]) : []);
   const monthDebits = data.ledger.filter((e) => e.debit > 0 && (e.date || '').slice(0, 7) === selMonth);

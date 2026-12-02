@@ -6,6 +6,7 @@ import { chipGroup, h, money, compact, pct, monthLabel, section, stat, table, di
 import { hbars, barChart, donut, legend, needKey } from '../charts.js';
 import { usualPace, lineTone } from '../spendpace.js';
 import * as N from '../needs.js';
+import { bankChecks, bankCheckBlock } from './bankcheck.js';
 import { BANDS, HEAT_MAX, bandOf, monthInsight, periodMonths, monthRow, periodTotal, mixOf } from '../monthdetail.js';
 
 let period = 'this', ledgerOpen = false, whereBy = 'cat';
@@ -140,6 +141,7 @@ export function render() {
 
   if (!rows.length) { root.append(h('div', { class: 'card' }, h('p', { class: 'empty' }, 'No bank entries in this period yet.'))); return root; }
   const tot = periodTotal(rows), single = rows.length === 1, r0 = rows[0];
+  const bank = bankChecks(data, all, rows.map((r) => r.month)), bankOf = new Map(bank ? bank.checks.map((c) => [c.month, c]) : []);   // bond interest against the bank, any month up to today
   const label = single ? monthLabel(r0.month, true) : period === 'py' ? 'Previous year' : period === 'ty' ? 'This year so far' : 'Period';
 
   // the year map, so any month is one tap away
@@ -164,7 +166,8 @@ export function render() {
     const bar = (v, of, cls) => h('div', { class: 'pbar ' + (cls || '') }, h('span', { style: { width: (of > 0 ? Math.min(100, Math.max(0, (v / of) * 100)) : 0).toFixed(1) + '%' } }));
     root.append(section(`Interest income vs spending · ${label}`, h('div', { class: 'month' },
       h('div', null, h('p', { class: 'mini-title' }, 'Interest income'), h('p', { class: 'big-line' }, h('b', null, money(r0.received)), h('span', { class: 'muted' }, ` of ${money(r0.expected)} expected`)), bar(r0.received, r0.expected, 'good'),
-        rowList(r0.mc.income.map((x) => ({ title: x.name, sub: 'expected ' + money(x.expected), value: money(x.received), valueSub: x.expected - x.received > 0.5 ? h('span', { class: 'warn' }, money(x.expected - x.received) + ' pending') : '✓ received' })))),
+        rowList(r0.mc.income.map((x) => { const bg = x.bonds && bankOf.get(r0.month); return { title: x.name, sub: 'expected ' + money(x.expected), value: money(x.received), valueSub: x.expected - x.received > 0.5 ? h('span', { class: 'warn' }, money(x.expected - x.received) + ' pending') : bg && bg.short ? h('span', { class: 'warn' }, money(bg.gap) + ' not in the bank') : '✓ received' }; })),
+        bank ? bankCheckBlock(bank) : null),
       h('div', null, h('p', { class: 'mini-title' }, 'Spending that counts'), h('p', { class: 'big-line' }, h('b', { class: r0.spent > r0.limit ? 'neg' : '' }, money(r0.spent)), h('span', { class: 'muted' }, ` of ${money(r0.limit)} ${r0.source === 'manual' ? 'budget (set by you)' : 'limit'}`)), bar(r0.spent, r0.limit, r0.status && ['over', 'beyond'].includes(r0.status.level.id) ? 'bad' : r0.status && r0.status.level.id === 'marginal' ? 'warn' : '')))));
   }
 
@@ -192,6 +195,7 @@ export function render() {
         left.length ? h('p', { class: 'note' }, `Left out: ${left.map((x) => `${x.name} ${money(x.amount)}`).join(', ')}. Change this under “What counts as spending”.`) : null]) : h('p', { class: 'empty' }, 'Nothing counted as spending.')),
     section(byDesc ? 'Share by description' : 'Share of spending', counted.length ? (() => { const items = byDesc ? descTop.slice(0, 8).map((r) => ({ label: r.desc, value: r.amount })).concat(descs.length > 8 ? [{ label: 'Everything else', value: descs.slice(8).reduce((a, r) => a + r.amount, 0) }] : []) : counted.map((x) => ({ label: x.name, value: x.amount })); return h('div', null, donut(items, { fmt: money, center: compact(tot.spent), sub: 'spent', size: 190 }), legend(items, { fmt: money })); })() : h('p', { class: 'empty' }, 'Nothing to show.'))));
 
+  if (!single && bank) root.append(section(`Bond interest and the bank · ${label}`, h('div', null, bankCheckBlock(bank), h('p', { class: 'note' }, 'A bond counts as received once its due date has passed. This checks each month in total against the Income Bond credits in your bank entries.'))));
   root.append(needsSection(data, entries, months, counted, spell, single ? monthLabel(r0.month, true) : label) || '');
 
   // month table
