@@ -48,6 +48,11 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.27.0
+
+- calc.js `bondBankCheck(data, all, month, mcOf?)` (any month <= today; spare credits of the next month cover a shortfall, taken off that month's own credits) next to the old current-month `bondBankGap` (still used by monthinvest.js). Shared UI in views/bankcheck.js (`bankChecks`, `bankCheckBlock`, `bankGapDialog`), used by home.js `toReceiveExtras` and monthdetail.js. Received on Home / Month in detail is still due-date based (owner's 8.x rule); the check is a warning only.
+- sw.js FILES now lists the modules added in 9.12 to 9.27. Many older modules are not listed; the fetch handler caches every same-origin request at runtime, so this only affects a first offline launch.
+
 ## State after 9.26.0
 
 - Reverses 9.25.0: Home hero `spentB = spent` (pools included) so it equals monthdetail.js `monthRow` (`left = limit - spent`); `usualPace` includes pool lines again; the hero notes "incl. ₹X yearly pools". Owner asked for Home and Month in detail to match.

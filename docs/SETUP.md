@@ -150,6 +150,15 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.27.0 – Income Bond bank check keeps working after the month ends
+
+Home counts a bond as received once its due date has passed. The cross-check against the bank only ran for the current month, so on 1 December the interest due on 30 November, still missing in the bank, stopped being flagged and November looked complete. Now:
+
+- **Month in detail** checks every month up to today. The month's Income Bond line says "₹X not in the bank" instead of "✓ received", and a row "Income Bond · November not in the bank" opens the working (bonds due, bank credits). For a year or a period, a "Bond interest and the bank" section lists every month that is short.
+- **Home** keeps showing last month's shortfall in the same row, next to this month's check, until the money arrives. Any month you pick on Home gets the check too.
+- **Late credits.** Money the bank credits a day or two late (due on the 30th, credited on the 1st or 2nd) counts for the month before when that month was short. Next month's own dues are paid first, and the same credit is never counted twice.
+- The totals (expected, received, left to spend) do not change; this is a warning layer. A difference under ₹300 is ignored, as before. New modules are added to the offline file list. No data changes.
+
 ## Release 9.26.0 – Home and Month in detail show the same Left to spend
 
 Left to spend on Home now counts yearly pool payments, the same as the Month in detail page: budget (or interest income) minus everything that counts as spending this month. Both show the same figure (for example ₹14,710 left of ₹62,000, with ₹47,290 spent). The hero says "incl. ₹6,000 yearly pools" so you can see how much of it came from pools, and the usual pace, Month end and "ahead of usual pace" count them again. The Spent this month tile follows the same rule. This undoes the 9.25.0 change. Yearly pools are still tracked against the whole year under Budget → Yearly and on the year card. No data changes.
