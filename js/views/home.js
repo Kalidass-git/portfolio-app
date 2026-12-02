@@ -766,9 +766,8 @@ function expenseDrill(month, label, cats) {
  * bank's Income Bond credits, in total (nothing is matched bond by bond; a difference under ₹300 is ignored).
  */
 function toReceiveExtras(data, all, mc, month) {
-  const cur = C.monthKey(all.asOf), prev = C.addMonths(cur + '-01', -1).slice(0, 7), res = bankChecks(data, all, month === cur ? [prev, cur] : [month]);
-  // a month that ended with bond interest still missing from the bank keeps showing until the money arrives; otherwise the quiet check for the month shown
-  return h('div', { class: 'to-receive' }, res && res.short.length ? bankCheckBlock(res) : bankCheckBlock(bankChecks(data, all, [month])));
+  // only the month being shown: an earlier month's shortfall is seen by choosing that month (here or in Month in detail)
+  return h('div', { class: 'to-receive' }, bankCheckBlock(bankChecks(data, all, [month])));
 }
 let budgetSub = 'monthly';   // Budget list: monthly budgets or yearly pools (kept for this visit)
 let monthTab = 'expenses';   // which list shows under the month summary on Home (kept for this visit)

@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.28.0 – Bond bank check shows only for the month you are looking at
+
+Home no longer adds last month's "Income Bond · November not in the bank" row to the current month. Each month shows its own bank check: December shows December's, and November's shortfall appears when you pick November (on Home or in Month in detail). Month in detail was already per month. Nothing is calculated differently. No data changes.
+
 ## Release 9.27.0 – Income Bond bank check keeps working after the month ends
 
 Home counts a bond as received once its due date has passed. The cross-check against the bank only ran for the current month, so on 1 December the interest due on 30 November, still missing in the bank, stopped being flagged and November looked complete. Now:
