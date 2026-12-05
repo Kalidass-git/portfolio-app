@@ -48,6 +48,12 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.29.0
+
+- `calc.js` `bondParts` / `bondPayments(b, month, tds)` / `bondAmountOn(b, date, tds)` give the payments of a bond month: normally one, two in the month it ends when the maturity (or closing) date is after the coupon due day (second one has `stub: true`, due on the end date, principal returns on that row). `bondNetIn`, `bondSchedule`, `bondPaidSoFar`, `bondMonthSplit`, `bondNextDue`, `bondsDueOn`, `monthCashflow`, insights (holdingMonths, tax, bank recon) and interestcert use them. Do not use `bondDueDate` alone for amounts in a final month.
+- Known convention gap vs GoldenPi: the system's first period and last stub differ by one day from the issuer (25 vs 24 days; 29 vs 30); totals match.
+- Test: tests/bondfinal.test.mjs.
+
 ## State after 9.28.0
 
 - home.js `toReceiveExtras` checks only the month shown (the previous-month carry row of 9.27.0 was removed at the owner's request). `bondBankCheck` is unchanged.

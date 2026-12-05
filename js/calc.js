@@ -75,10 +75,42 @@ export function bondPeriod(b, month) {
   const dayBefore = (d) => iso(toMs(d) - DAY);
   const to = end && end.slice(0, 7) === month ? dayBefore(end) : due;
   if (to < from) return null;
-  return { from, to, due, days: Math.round((toMs(to) - toMs(from)) / DAY) + 1, full: from === start && to === due };
+  return { from, to, due, start, days: Math.round((toMs(to) - toMs(from)) / DAY) + 1, full: from === start && to === due };
 }
 /** Days of interest in the payment `month` pays (see bondPeriod); 0 when nothing is paid. */
 export const bondDaysIn = (b, month) => { const p = bondPeriod(b, month); return p ? p.days : 0; };
+/**
+ * The payments a bond makes in `month`, each with its own due date. Normally one: bondPeriod. In the month a bond ends (maturity or closing),
+ * when it ends after its regular due day, there are two: the regular coupon on its due day (1 Dec for a bond paying on the 1st), and the last stretch
+ * (2 Dec to the day before it ends) paid on the day it ends, together with the principal. Before this the two were added into one payment dated on the coupon day.
+ * [{ from, to, due, days, full, stub? }], empty when nothing is paid.
+ */
+export function bondParts(b, month) {
+  const p = bondPeriod(b, month);
+  if (!p) return [];
+  const end = b.closed && b.closed.date ? b.closed.date : b.maturityDate;
+  if (end && end.slice(0, 7) === month && end > p.due) {
+    const sFrom = iso(toMs(p.due) + DAY), sTo = p.to;
+    if (p.from <= p.due && sFrom <= sTo) {
+      const days = (a, z) => Math.round((toMs(z) - toMs(a)) / DAY) + 1;
+      return [{ from: p.from, to: p.due, due: p.due, days: days(p.from, p.due), full: p.from === p.start }, { from: sFrom, to: sTo, due: end, days: days(sFrom, sTo), full: false, stub: true }];
+    }
+  }
+  return [{ from: p.from, to: p.to, due: p.due, days: p.days, full: p.full }];
+}
+/** Interest after TDS of one payment part. An amount entered on the bond as "what reaches me" wins for an unbroken period. */
+export function bondPartNet(b, part, tdsRate = 0.1) {
+  if (b.payoutAmount > 0 && part.full) return b.payoutAmount;
+  return ((b.principal * b.rate) / 365) * part.days * (1 - tdsRate);
+}
+export const bondPartGross = (b, part) => ((b.principal * b.rate) / 365) * part.days;
+/** The payments of `month` with their amounts: [{ ...part, gross, net }]. */
+export const bondPayments = (b, month, tdsRate = 0.1) => bondParts(b, month).map((p) => ({ ...p, gross: bondPartGross(b, p), net: bondPartNet(b, p, tdsRate) }));
+/** What reaches the bank on `date` from this bond (after TDS): the payments due that day; falls back to the month's payment when none is dated that day. */
+export function bondAmountOn(b, date, tdsRate = 0.1) {
+  const parts = bondPayments(b, date.slice(0, 7), tdsRate), hit = parts.filter((x) => x.due === date);
+  return sum(hit.length ? hit : parts, (x) => x.net);
+}
 /** Interest before TDS in the payment `month` pays. */
 export function bondGrossIn(b, month) { const d = bondDaysIn(b, month); return d ? ((b.principal * b.rate) / 365) * d : 0; }
 /**
@@ -86,10 +118,7 @@ export function bondGrossIn(b, month) { const d = bondDaysIn(b, month); return d
  * An amount entered on the bond as "what reaches me" wins for an unbroken period.
  */
 export function bondNetIn(b, month, tdsRate = 0.1) {
-  const p = bondPeriod(b, month);
-  if (!p) return 0;
-  if (b.payoutAmount > 0 && p.full) return b.payoutAmount;
-  return ((b.principal * b.rate) / 365) * p.days * (1 - tdsRate);
+  return sum(bondParts(b, month), (p) => bondPartNet(b, p, tdsRate));
 }
 /**
  * Quarterly bonds: which months of the year the interest is paid in. 0 = Jan, Apr, Jul, Oct (the default), 1 = Feb, May, Aug, Nov, 2 = Mar, Jun, Sep, Dec.
@@ -122,14 +151,18 @@ export function bondSchedule(bonds, b, asOf, tdsRate = 0.1) {
   const rows = [];
   if (!start || !end) return { rows, totals: { gross: 0, tds: 0, net: 0, back: 0 } };
   for (let m = start.slice(0, 7); m <= end.slice(0, 7); m = addMonths(m + '-01', 1).slice(0, 7)) {
-    const gross = sum(fam, (x) => bondGrossIn(x, m)), net = sum(fam, (x) => bondNetIn(x, m, tdsRate));
-    const p = bondPeriod(root, m) || fam.map((x) => bondPeriod(x, m)).find(Boolean);
+    // one row for each payment: in the month a bond ends there can be two (the coupon day, and the day it ends)
+    const byDue = new Map();
+    for (const x of fam) for (const pt of bondPayments(x, m, tdsRate)) {
+      const g = byDue.get(pt.due) || { due: pt.due, from: pt.from, to: pt.to, days: pt.days, gross: 0, net: 0, stub: !!pt.stub };
+      g.gross += pt.gross; g.net += pt.net; byDue.set(pt.due, g);
+    }
     let back = sum(fam.filter((x) => x.partOf && x.closed && x.closed.date && x.closed.date.slice(0, 7) === m), (x) => x.principal);
     if (m === end.slice(0, 7) && !(root.closed && root.closed.date)) back += root.principal;
     if (root.closed && root.closed.date && m === end.slice(0, 7)) back += root.principal;
-    if (!gross && !back) continue;
-    const due = bondDueDate(root, m);
-    rows.push({ month: m, due, from: p ? p.from : '', to: p ? p.to : '', days: p ? p.days : 0, gross, tds: gross - net, net, back, paid: due <= asOf });
+    const list = [...byDue.values()].sort((x, y) => (x.due < y.due ? -1 : 1));
+    if (!list.length) { if (back) list.push({ due: bondDueDate(root, m), from: '', to: '', days: 0, gross: 0, net: 0 }); else continue; }
+    list.forEach((g, i) => rows.push({ month: m, due: g.due, from: g.from, to: g.to, days: g.days, gross: g.gross, tds: g.gross - g.net, net: g.net, back: i === list.length - 1 ? back : 0, paid: g.due <= asOf, stub: !!g.stub }));
   }
   return { rows, totals: { gross: sum(rows, (r) => r.gross), tds: sum(rows, (r) => r.tds), net: sum(rows, (r) => r.net), back: sum(rows, (r) => r.back) } };
 }
@@ -137,7 +170,7 @@ export function bondSchedule(bonds, b, asOf, tdsRate = 0.1) {
 export function bondPaidSoFar(b, asOf, tdsRate = 0.1) {
   if (!b.depositDate) return 0;
   let t = 0;
-  for (let m = b.depositDate.slice(0, 7); m <= asOf.slice(0, 7); m = addMonths(m + '-01', 1).slice(0, 7)) if (bondDueDate(b, m) <= asOf) t += bondNetIn(b, m, tdsRate);
+  for (let m = b.depositDate.slice(0, 7); m <= asOf.slice(0, 7); m = addMonths(m + '-01', 1).slice(0, 7)) for (const p of bondPayments(b, m, tdsRate)) if (p.due <= asOf) t += p.net;
   return t;
 }
 
@@ -148,10 +181,11 @@ export function bondPaidSoFar(b, asOf, tdsRate = 0.1) {
 export function bondMonthSplit(bonds, asOf, tdsRate = 0.1) {
   const month = asOf.slice(0, 7), out = { due: 0, received: 0, pending: 0, nReceived: 0, nPending: 0 };
   for (const b of bonds) {
-    const amt = bondDueAmount(b, month, tdsRate);
-    if (!(amt > 0)) continue;
-    out.due += amt;
-    if (bondDueDate(b, month) <= asOf) { out.received += amt; out.nReceived++; } else { out.pending += amt; out.nPending++; }
+    for (const p of bondPayments(b, month, tdsRate)) {
+      if (!(p.net > 0)) continue;
+      out.due += p.net;
+      if (p.due <= asOf) { out.received += p.net; out.nReceived++; } else { out.pending += p.net; out.nPending++; }
+    }
   }
   return out;
 }
@@ -162,8 +196,7 @@ export function bondMonthSplit(bonds, asOf, tdsRate = 0.1) {
 export function bondAccrued(b, asOf, tdsRate = 0.1) {
   if (!b.principal || (b.depositDate && b.depositDate > asOf)) return 0;
   for (let i = 0, m = asOf.slice(0, 7); i < 5; i++, m = addMonths(m + '-01', 1).slice(0, 7)) {
-    if (!bondPaysIn(b, m) || bondDueDate(b, m) <= asOf) continue;
-    const p = bondPeriod(b, m);
+    const p = bondParts(b, m).find((x) => x.due > asOf);   // the next payment, which may be the last stretch of the final month
     if (!p) continue;
     const days = Math.round((Math.min(toMs(asOf), toMs(p.to)) - toMs(p.from)) / DAY) + 1;
     return days > 0 ? ((b.principal * b.rate) / 365) * days * (1 - tdsRate) : 0;
@@ -693,7 +726,8 @@ export function monthCashflow(data, all, month) {
   const tds = data.settings.tdsRate ?? 0.1;
   // every bond that was held in this month, today's and closed ones, so an old month is judged by what you held then
   const held = (all.bonds || []).concat((all.closed && all.closed.bonds) || []);
-  const per = held.map((b) => ({ name: b.name, holder: b.holder, company: b.company, due: bondDueDate(b, month), expected: bondDueAmount(b, month, tds) })).filter((x) => x.expected > 0.5);
+  // a bond has one payment a month, two in the month it ends after its due day (the coupon, then the last stretch on the day it ends)
+  const per = held.flatMap((b) => bondPayments(b, month, tds).map((p) => ({ name: b.name, holder: b.holder, company: b.company, due: p.due, expected: p.net, stub: !!p.stub }))).filter((x) => x.expected > 0.5);
   const bondsExpected = sum(per, (x) => x.expected);
   // What the bank shows against each bond is kept as `credited`, for checking a tax year against the bank. It is NOT what decides received: bank entries often come late or several together.
   matchBondCredits(rows.filter((e) => (e.category || '').toLowerCase() === 'income bond' && e.credit > 0), per);
@@ -1170,7 +1204,9 @@ export function familyReport(data, all) {
 export function bondsDueOn(all, date) {
   const m = Number(date.slice(5, 7)), dim = new Date(Number(date.slice(0, 4)), m, 0).getDate(), day = Number(date.slice(8, 10));
   return (all.bonds || []).filter((b) => {
-    if (!b.dueRule || date < b.depositDate || date > b.maturityDate) return false;
+    if (date < b.depositDate || date > b.maturityDate) return false;
+    if (date === b.maturityDate && bondParts(b, date.slice(0, 7)).some((p) => p.stub)) return true;   // the last stretch of interest, paid on the day the bond ends
+    if (!b.dueRule) return false;
     const want = b.dueRule === 'first' ? 1 : b.dueRule === 'last' ? dim : Math.min(dim, Math.max(1, Number(b.dueDay) || 0));
     if (b.dueRule === 'day' && !(Number(b.dueDay) > 0)) return false;
     if (day !== want) return false;
@@ -1190,9 +1226,8 @@ export function bondNextDue(b, asOf) {
   for (let i = 0; i < 14; i++) {
     const m = addMonths(asOf.slice(0, 7) + '-01', i).slice(0, 7);
     if (end && m > end.slice(0, 7)) return '';
-    if (!bondPaysIn(b, m) || !(bondDueAmount(b, m) > 0.5)) continue;
-    const d = bondDueDate(b, m);
-    if (d >= asOf) return d;
+    const d = bondParts(b, m).filter((p) => bondPartNet(b, p) > 0.5).map((p) => p.due).find((x) => x >= asOf);
+    if (d) return d;
   }
   return '';
 }
@@ -1235,7 +1270,7 @@ export function upcoming(data, all, days = 60) {
   for (const l of all.lending) if (l.principal > 0 && l.maturityDate && l.maturityDate <= to) add(l.maturityDate, l.name + (over(l.maturityDate) ? ' due back (overdue)' : ' due back'), l.principal + (l.accrued || 0), 'Lending', 'lend:' + id(l));
   for (const s of all.savings) { if (s.type === 'EPF' || s.type === 'PPF') continue; const end = savingEnd(s); if (end && end <= to) { const m = savingMaturity(s); add(end, s.name + (over(end) ? ' matured (overdue)' : ' matures'), m.amount, s.type, 'sav:' + id(s)); } }
   const bn = bondNotify(data);
-  if (bn.on && bn.days > 0) for (const d of bondsDueSoon(all, from, bn.days)) if (d.days >= 1) add(d.date, d.b.name + ' interest due', bondDueAmount(d.b, d.date.slice(0, 7), data.settings.tdsRate ?? 0.1), 'Bond interest', 'bondint:' + id(d.b), true);
+  if (bn.on && bn.days > 0) for (const d of bondsDueSoon(all, from, bn.days)) if (d.days >= 1) add(d.date, d.b.name + ' interest due', bondAmountOn(d.b, d.date, data.settings.tdsRate ?? 0.1), 'Bond interest', 'bondint:' + id(d.b), true);
   for (const x of data.receivables.filter((y) => y.active !== false && y.balanceDue > 0)) {
     const r = receivableStatus(x, from);
     if (!r.received && !r.notStarted) {

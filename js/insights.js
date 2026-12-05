@@ -94,10 +94,12 @@ export function holdingMonths(data, all, row, from, end) {
   if (!b || row.kind !== 'Bonds') return out;
   for (let m = from.slice(0, 7); m <= end.slice(0, 7); m = C.addMonths(m + '-01', 1).slice(0, 7)) {
     // each payment covers the days since the previous payment day up to its due date (C.bondPeriod); counted only once that due date has come
-    const paid = C.bondDueDate(b, m) <= asOf;
-    const days = paid ? C.bondDaysIn(b, m) : 0, gross = paid ? C.bondGrossIn(b, m) : 0;
+    // (a bond's last month can hold two payments: the coupon and the last stretch paid on the day it ends; each counts once its own date has come)
+    const got = C.bondPayments(b, m, tds).filter((p) => p.due <= asOf);
+    const paid = got.length > 0;
+    const days = sum(got, (p) => p.days), gross = sum(got, (p) => p.gross);
     // the payment is counted only once its due date has come, so it can be set against the bank
-    const due = C.bondDueDate(b, m) <= asOf ? C.bondDueAmount(b, m, tds) : 0;
+    const due = sum(got, (p) => p.net);
     const cf = C.monthCashflow(data, all, m).income[0];
     const hit = cf && cf.bonds ? cf.bonds.find((x) => x.name === b.name) : null;
     const credited = hit ? hit.credited || 0 : 0;
@@ -126,9 +128,7 @@ export function taxSummary(data, all, y, who = 'all', opts = {}) {
     if (!mine(itemOwner(b))) continue;
     let gross = 0, days = 0;
     for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = C.addMonths(m + '-01', 1).slice(0, 7)) {
-      const d = C.bondDueDate(b, m);
-      if (d < from || d > end) continue;
-      gross += C.bondGrossIn(b, m); days += C.bondDaysIn(b, m);
+      for (const p of C.bondPayments(b, m)) { if (p.due < from || p.due > end) continue; gross += p.gross; days += p.days; }
     }
     if (!(gross > 0)) continue;
     interest.push({ kind: 'Bonds', name: b.name, holder: itemOwner(b) || NO_OWNER, gross, tds: gross * tdsRate, days, ref: b, closedOn: b.closed ? b.closed.date || 'closed' : '' });
@@ -658,7 +658,7 @@ export function taxProjection(data, all, y, who = 'all', plan = {}) {
   const stop = to < all.asOf ? to : all.asOf;
   const dueTo = (day) => sum((data.bonds || []).filter((b) => mine(itemOwner(b))), (b) => {
     let t = 0;
-    for (let m = from.slice(0, 7); m <= day.slice(0, 7); m = C.addMonths(m + '-01', 1).slice(0, 7)) { const d = C.bondDueDate(b, m); if (d >= from && d <= day) t += C.bondDueAmount(b, m, tdsRate); }
+    for (let m = from.slice(0, 7); m <= day.slice(0, 7); m = C.addMonths(m + '-01', 1).slice(0, 7)) { for (const p of C.bondPayments(b, m, tdsRate)) if (p.due >= from && p.due <= day) t += p.net; }
     return t;
   });
   const bondsNow = dueTo(stop), bondsPrev = prevEnd >= from ? dueTo(prevEnd) : 0;
