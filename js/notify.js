@@ -37,7 +37,7 @@ function dated(data, all, o) {
   const bn = C.bondNotify(data);
   if (bn.on) {
     const tds = (data.settings && data.settings.tdsRate) ?? 0.1;
-    for (const d of C.bondsDueSoon(all, all.asOf, AHEAD_DAYS)) items.push({ date: d.date, days: d.days, title: d.b.name + ' interest due', name: d.b.name, amount: C.bondDueAmount(d.b, d.date.slice(0, 7), tds), kind: 'Bond interest', lead: bn.days });
+    for (const d of C.bondsDueSoon(all, all.asOf, AHEAD_DAYS)) items.push({ date: d.date, days: d.days, title: d.b.name + ' interest due', name: d.b.name, amount: C.bondAmountOn(d.b, d.date, tds), kind: 'Bond interest', lead: bn.days });
   }
   return items.filter((x) => o[kindGroup(x.kind)] !== false);
 }

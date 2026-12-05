@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.29.0 – Bond final month: coupon and maturity payment kept apart
+
+In the month a bond ends, the coupon (on its due day, e.g. 1 Dec) and the last stretch of interest plus the principal (on the maturity day, e.g. 31 Dec) are now two separate payments, as in the issuer's cashflow. Before, they were merged into one amount dated on the coupon day, so the principal looked received on 1 Dec. The schedule popup, Home, Month in detail, the bank check, notifications and the interest certificate all follow the two dates.
+
 ## Release 9.28.0 – Bond bank check shows only for the month you are looking at
 
 Home no longer adds last month's "Income Bond · November not in the bank" row to the current month. Each month shows its own bank check: December shows December's, and November's shortfall appears when you pick November (on Home or in Month in detail). Month in detail was already per month. Nothing is calculated differently. No data changes.

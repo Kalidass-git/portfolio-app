@@ -516,7 +516,7 @@ function agenda(data, all) {
   const seen = new Set(items.map((u) => u.key));
   const bn = C.bondNotify(data);
   if (bn.on) for (const d of C.bondsDueSoon(all, all.asOf, 0)) {
-    const u = { date: d.date, title: d.b.name + ' interest due', amount: C.bondDueAmount(d.b, d.date.slice(0, 7), data.settings.tdsRate ?? 0.1), kind: 'Bond interest', days: 0, ref: 'bondint:' + (d.b.id || d.b.name) + '|' + d.date };
+    const u = { date: d.date, title: d.b.name + ' interest due', amount: C.bondAmountOn(d.b, d.date, data.settings.tdsRate ?? 0.1), kind: 'Bond interest', days: 0, ref: 'bondint:' + (d.b.id || d.b.name) + '|' + d.date };
     u.key = u.date + '|' + u.title; if (!seen.has(u.key)) { seen.add(u.key); items.push(u); }
   }
   // Items that come every month or quarter (monthly lending, bond interest) are only worth a place in the next 7 days; yearly lending and maturities stay as they were.

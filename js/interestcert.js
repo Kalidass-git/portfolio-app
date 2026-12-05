@@ -117,10 +117,14 @@ export function certificate(data, all, period, kinds = [], opts = {}) {
     for (const b of data.bonds || []) {
       const r = { kind: 'Bonds', id: b.id, name: b.name, holder: b.holder || '', party: b.company || b.platform || '', principal: b.principal, rate: b.rate, closedOn: b.closed && b.closed.date ? b.closed.date : '', partOf: b.partOf || '', months: {} };
       for (const m of months) {
-        const due = C.bondDueDate(b, m); if (due < from || due > to) continue;
-        const gross = C.bondGrossIn(b, m); if (!(gross > 0)) continue;
-        const net = C.bondNetIn(b, m, tdsRate);
-        if (!projections && due > asOf) { if (due.slice(0, 7) === asOf.slice(0, 7)) laterList.push({ kind: 'Bonds', name: b.name, date: due, amount: net }); continue; }
+        // a month normally has one payment; the month a bond ends can have two (the coupon, then the last stretch paid on the day it ends)
+        let gross = 0, net = 0, due = '';
+        for (const p of C.bondPayments(b, m, tdsRate)) {
+          if (p.due < from || p.due > to || !(p.gross > 0)) continue;
+          if (!projections && p.due > asOf) { if (p.due.slice(0, 7) === asOf.slice(0, 7)) laterList.push({ kind: 'Bonds', name: b.name, date: p.due, amount: p.net }); continue; }
+          gross += p.gross; net += p.net; due = p.due;
+        }
+        if (!(gross > 0)) continue;
         r.months[m] = { gross, tds: gross - net, net, due, proj: due > asOf };
       }
       push(r);
