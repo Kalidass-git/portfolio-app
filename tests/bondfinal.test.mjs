@@ -5,10 +5,15 @@ const b = { id: 'b1', name: 'Kosamattam', principal: 200000, rate: 0.10, deposit
 const dec = C.bondPayments(b, '2026-12');
 eq(dec.length, 2, 'December has two payments');
 eq(dec[0].due, '2026-12-01', 'coupon due 1 Dec');
+eq(dec[0].from, '2026-11-01', 'coupon starts 1 Nov');
+eq(dec[0].to, '2026-11-30', 'coupon ends 30 Nov');
 eq(dec[0].days, 30, 'coupon covers 30 days');
 eq(dec[0].gross, 1643.8, 'coupon gross 1,643.8');
 eq(dec[1].due, '2026-12-31', 'last stretch due on maturity day');
-eq(dec[1].from, '2026-12-02', 'last stretch starts 2 Dec');
+eq(dec[1].from, '2026-12-01', 'last stretch starts 1 Dec');
+eq(dec[1].to, '2026-12-30', 'last stretch ends 30 Dec, the day before maturity');
+eq(dec[1].days, 30, 'last stretch is 30 days');
+eq(dec[1].gross, 1643.8, 'last stretch gross 1,643.8, same as GoldenPi');
 eq(C.bondPayments(b, '2026-11').length, 1, 'November has one payment');
 const rows = C.bondSchedule([b], b, '2026-12-05', 0.1).rows.filter((r) => r.month === '2026-12');
 eq(rows[0].net, 1479.4, 'coupon row nets 1,479.4 (not doubled)');

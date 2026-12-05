@@ -55,9 +55,9 @@ export function calcBond(b, asOf, s) {
 }
 
 /**
- * THE one rule for bond interest. A payment covers the days since the previous payment day, counting the due day itself:
- * due on the 13th of October, last paid on 13 September, so it covers 14 Sep to 13 Oct = 30 days; the next one 14 Oct to 13 Nov = 31 days.
- * Due on the 31st: the previous payment day was 30 September (a short month gives its last day), so October covers 1 to 31 = 31 days.
+ * THE one rule for bond interest, counted the way issuers (GoldenPi and the like) do: a payment covers the days from the previous payment day up to
+ * the day before its own due day. Due on the 13th of October, last paid on 13 September, so it covers 13 Sep to 12 Oct = 30 days; the next one 13 Oct to 12 Nov = 31 days.
+ * Due on the 1st: the 1 Dec coupon covers 1 to 30 Nov = 30 days. On the maturity day nothing more is earned (interest runs to the day before).
  * A quarterly bond works the same way from its previous payout day (about 91 to 92 days). The first period starts the day the bond was bought and
  * the last one ends the day before it matured or was closed. Returns null when the bond pays nothing in `month`.
  *   { from, to (last day counted), due (the due date), days, full (an unbroken period) }
@@ -70,19 +70,20 @@ export function bondPeriod(b, month) {
   if (b.depositDate && b.depositDate > due) return null;   // not yet bought when the payment falls due: it is paid with the next one
   let pm = addMonths(month + '-01', -1).slice(0, 7);
   if (b.credit === 'Quarterly') for (let i = 0; i < 2 && !isPayMonth(b, pm); i++) pm = addMonths(pm + '-01', -1).slice(0, 7);
-  const start = iso(toMs(bondDueDate(b, pm)) + DAY);
+  const start = bondDueDate(b, pm);   // the previous payment day itself starts the next period, as issuers count it
   const from = b.depositDate && b.depositDate > start ? b.depositDate : start;
   const dayBefore = (d) => iso(toMs(d) - DAY);
-  const to = end && end.slice(0, 7) === month ? dayBefore(end) : due;
+  const ends = !!end && end.slice(0, 7) === month;
+  const to = ends ? dayBefore(end) : dayBefore(due);
   if (to < from) return null;
-  return { from, to, due, start, days: Math.round((toMs(to) - toMs(from)) / DAY) + 1, full: from === start && to === due };
+  return { from, to, due, start, days: Math.round((toMs(to) - toMs(from)) / DAY) + 1, full: from === start && !ends };
 }
 /** Days of interest in the payment `month` pays (see bondPeriod); 0 when nothing is paid. */
 export const bondDaysIn = (b, month) => { const p = bondPeriod(b, month); return p ? p.days : 0; };
 /**
  * The payments a bond makes in `month`, each with its own due date. Normally one: bondPeriod. In the month a bond ends (maturity or closing),
  * when it ends after its regular due day, there are two: the regular coupon on its due day (1 Dec for a bond paying on the 1st), and the last stretch
- * (2 Dec to the day before it ends) paid on the day it ends, together with the principal. Before this the two were added into one payment dated on the coupon day.
+ * (1 Dec to the day before it ends) paid on the day it ends, together with the principal. Before this the two were added into one payment dated on the coupon day.
  * [{ from, to, due, days, full, stub? }], empty when nothing is paid.
  */
 export function bondParts(b, month) {
@@ -90,10 +91,11 @@ export function bondParts(b, month) {
   if (!p) return [];
   const end = b.closed && b.closed.date ? b.closed.date : b.maturityDate;
   if (end && end.slice(0, 7) === month && end > p.due) {
-    const sFrom = iso(toMs(p.due) + DAY), sTo = p.to;
-    if (p.from <= p.due && sFrom <= sTo) {
+    const cTo = iso(toMs(p.due) - DAY), sFrom = p.due, sTo = p.to;
+    if (sFrom <= sTo) {
       const days = (a, z) => Math.round((toMs(z) - toMs(a)) / DAY) + 1;
-      return [{ from: p.from, to: p.due, due: p.due, days: days(p.from, p.due), full: p.from === p.start }, { from: sFrom, to: sTo, due: end, days: days(sFrom, sTo), full: false, stub: true }];
+      const stub = { from: sFrom, to: sTo, due: end, days: days(sFrom, sTo), full: false, stub: true };
+      return p.from <= cTo ? [{ from: p.from, to: cTo, due: p.due, days: days(p.from, cTo), full: p.from === p.start }, stub] : [stub];
     }
   }
   return [{ from: p.from, to: p.to, due: p.due, days: p.days, full: p.full }];

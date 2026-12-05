@@ -4,9 +4,9 @@ const near = (a, b) => Math.abs(a - b) < 0.01;
 const b = { principal: 100000, rate: 0.1, depositDate: '2026-02-10', maturityDate: '2027-02-10', credit: 'Monthly' };
 ok(daysInMonthOf('2026-02-01') === 28 && daysInMonthOf('2026-10-15') === 31, 'days in month');
 ok(bondDaysIn(b, '2026-01') === 0, 'not bought yet');
-ok(bondDaysIn(b, '2026-02') === 19, 'bought on the 10th: 10 Feb to 28 Feb is 19 days');
+ok(bondDaysIn(b, '2026-02') === 18, 'bought on the 10th, due on the 28th: 10 to 27 Feb is 18 days');
 ok(bondDaysIn(b, '2026-03') === 31, 'full March');
-ok(bondDaysIn(b, '2027-02') === 9, 'matures on the 10th: 9 days');
+ok(bondDaysIn(b, '2027-02') === 10, 'matures on the 10th: 31 Jan to 9 Feb is 10 days');
 ok(near(bondNetIn(b, '2026-03', 0.1), 100000 * 0.1 / 365 * 31 * 0.9), '31 days, not 30');
 ok(near(bondNetIn(b, '2026-04', 0.1), 100000 * 0.1 / 365 * 30 * 0.9), '30 days');
 ok(!(near(bondNetIn(b, '2026-03', 0.1), bondNetIn(b, '2026-04', 0.1))), 'months differ');
@@ -17,7 +17,7 @@ const q2 = { ...q, quarterMonth: 2 };
 ok(bondDueAmount(q2, '2026-01') === 0 && bondPaysIn(q2, '2026-03') && bondPaysIn(q2, '2026-12'), 'payout months can be Mar/Jun/Sep/Dec');
 ok(near(bondDueAmount(q2, '2026-06'), [30, 31, 30].reduce((t, d) => t + 100000 * 0.1 / 365 * d * 0.9, 0)), 'Apr+May+Jun');
 const qe = { ...q2, maturityDate: '2026-11-20' };
-ok(bondPaysIn(qe, '2026-11') && near(bondDueAmount(qe, '2026-11'), 100000 * 0.1 / 365 * (31 + 19) * 0.9), 'final month pays the leftover since the last payout (Oct, 1-19 Nov)');
+ok(bondPaysIn(qe, '2026-11') && near(bondDueAmount(qe, '2026-11'), 100000 * 0.1 / 365 * 51 * 0.9), 'final month pays the leftover since the last payout day (30 Sep to 19 Nov = 51 days)');
 const per = [{ name: 'Annapurna_Dec23_Apr29', company: 'Annapurna', due: '2026-10-24', expected: 3000 }, { name: 'KeerthanaFinServ_Sep27', company: 'Keertana', due: '2026-10-22', expected: 1835 }, { name: 'Navi_Jul26_Nov32', company: 'Navi', due: '2026-10-28', expected: 2500 }];
 matchBondCredits([{ credit: 1835, desc: 'NEFT whatever' }], per);
 ok(per[1].received === 1835 && per[0].received === 0 && per[2].pending === 2500, 'an exact amount goes to its bond, not the first by date');
@@ -28,16 +28,16 @@ const per3 = [{ name: 'Late', due: '2026-10-28', expected: 2000 }, { name: 'Earl
 matchBondCredits([{ credit: 3000, date: '2026-10-06', desc: 'interest' }], per3);
 ok(per3[1].received === 1000 && per3[0].received === 0 && per3[0].pending === 2000, 'money that came on the 6th is not set against a bond due on the 28th');
 const c = { ...b, closed: { date: '2026-04-15' } };
-ok(bondDaysIn(c, '2026-04') === 14 && bondDaysIn(c, '2026-05') === 0, 'closed bond stops earning');
+ok(bondDaysIn(c, '2026-04') === 15 && bondDaysIn(c, '2026-05') === 0, 'closed bond stops earning');
 const paid = { ...b, payoutAmount: 800 };
 ok(bondNetIn(paid, '2026-03') === 800 && bondNetIn(paid, '2026-02') !== 800, 'entered payout wins for a full month only');
 ok(bondDueDate({ dueRule: 'first' }, '2026-02') === '2026-02-01' && bondDueDate({ dueRule: 'last' }, '2026-02') === '2026-02-28' && bondDueDate({ dueRule: 'day', dueDay: 31 }, '2026-02') === '2026-02-28', 'due dates');
 // a payment cannot fall due before the money went in: bought on the 12th, pays on the 9th -> first pays next month, with the days since it was bought
 const late = { principal: 200000, rate: 0.1, depositDate: '2026-10-12', maturityDate: '2029-01-31', credit: 'Monthly', dueRule: 'day', dueDay: 9 };
 ok(bondDueAmount(late, '2026-10') === 0, 'nothing due in October, the 9th was before the purchase');
-ok(near(bondDueAmount(late, '2026-11'), 200000 * 0.1 / 365 * 29 * 0.9), 'November pays 12 Oct to 9 Nov = 29 days');
+ok(near(bondDueAmount(late, '2026-11'), 200000 * 0.1 / 365 * 28 * 0.9), 'November pays 12 Oct to 8 Nov = 28 days');
 const ahead = { ...late, dueDay: 20 };
-ok(near(bondDueAmount(ahead, '2026-10'), 200000 * 0.1 / 365 * 9 * 0.9) && near(bondDueAmount(ahead, '2026-11'), 200000 * 0.1 / 365 * 31 * 0.9), 'due after the purchase: 12 to 20 Oct = 9 days, then 21 Oct to 20 Nov = 31');
+ok(near(bondDueAmount(ahead, '2026-10'), 200000 * 0.1 / 365 * 8 * 0.9) && near(bondDueAmount(ahead, '2026-11'), 200000 * 0.1 / 365 * 31 * 0.9), 'due after the purchase: 12 to 19 Oct = 8 days, then 20 Oct to 19 Nov = 31');
 // two bonds with almost the same interest: each credit goes to the nearest bond, not the first one that fits
 const per4 = [{ name: 'A', due: '2026-10-13', expected: 1590 }, { name: 'B', due: '2026-10-13', expected: 1643 }, { name: 'C', due: '2026-10-15', expected: 1643 }, { name: 'D', due: '2026-10-18', expected: 1605 }];
 matchBondCredits([{ credit: 1643, date: '2026-10-15', desc: 'x' }, { credit: 1605, date: '2026-10-18', desc: 'x' }, { credit: 1590, date: '2026-10-13', desc: 'x' }, { credit: 1643, date: '2026-10-13', desc: 'x' }], per4);
@@ -92,23 +92,23 @@ const ex = monthCashflow({ ...lat, ledger: [{ id: 1, acct: 'a', date: '2026-01-0
 ok(ex.income.every((x) => x.expected >= x.received) && ex.totalExpected >= ex.totalReceived && Math.abs(ex.totalExpected - ex.income.reduce((a, x) => a + x.expected, 0)) < 0.01, 'expected is never below received, and the total adds up');
 
 
-// the rule: days from the day after the previous payment day through the due day
+// the rule (issuer way): days from the previous payment day up to the day before the due day
 const r = (extra) => ({ principal: 100000, rate: 0.1, depositDate: '2025-01-01', maturityDate: '2030-01-01', credit: 'Monthly', dueRule: 'day', ...extra });
 const d13 = r({ dueDay: 13 });
-ok(bondDaysIn(d13, '2026-10') === 30 && bondPeriod(d13, '2026-10').from === '2026-09-14', 'due Oct 13: 14 Sep to 13 Oct = 30 days');
-ok(bondDaysIn(d13, '2026-11') === 31 && bondPeriod(d13, '2026-11').from === '2026-10-14', 'due Nov 13: 14 Oct to 13 Nov = 31 days');
+ok(bondDaysIn(d13, '2026-10') === 30 && bondPeriod(d13, '2026-10').from === '2026-09-13', 'due Oct 13: 13 Sep to 12 Oct = 30 days');
+ok(bondDaysIn(d13, '2026-11') === 31 && bondPeriod(d13, '2026-11').from === '2026-10-13', 'due Nov 13: 13 Oct to 12 Nov = 31 days');
 const d31 = r({ dueDay: 31 });
-ok(bondDaysIn(d31, '2026-10') === 31 && bondPeriod(d31, '2026-10').from === '2026-10-01', 'due the 31st, previous 30 Sep: 31 days');
-ok(bondDaysIn(d31, '2026-03') === 31 && bondDaysIn(d31, '2026-02') === 28 && bondDaysIn(d31, '2028-02') === 29, 'February runs 1 to 28/29, March from 1 Mar');
-ok(bondDaysIn(d13, '2026-02') === 31 && bondDaysIn(d13, '2026-03') === 28, 'due 13th: Feb covers 14 Jan to 13 Feb (31), March 14 Feb to 13 Mar (28)');
+ok(bondDaysIn(d31, '2026-10') === 31 && bondPeriod(d31, '2026-10').from === '2026-09-30', 'due the 31st, previous 30 Sep: 30 Sep to 30 Oct = 31 days');
+ok(bondDaysIn(d31, '2026-03') === 31 && bondDaysIn(d31, '2026-02') === 28 && bondDaysIn(d31, '2028-02') === 29, 'February runs 31 Jan to 27 Feb, March from 28 Feb');
+ok(bondDaysIn(d13, '2026-02') === 31 && bondDaysIn(d13, '2026-03') === 28, 'due 13th: Feb covers 13 Jan to 12 Feb (31), March 13 Feb to 12 Mar (28)');
 const q13 = r({ dueDay: 13, credit: 'Quarterly' });
-ok(bondDaysIn(q13, '2026-10') === 92 && bondPeriod(q13, '2026-10').from === '2026-07-14', 'quarterly due Oct 13: 14 Jul to 13 Oct = 92 days');
+ok(bondDaysIn(q13, '2026-10') === 92 && bondPeriod(q13, '2026-10').from === '2026-07-13', 'quarterly due Oct 13: 13 Jul to 12 Oct = 92 days');
 ok(bondDaysIn(q13, '2026-01') === 92 && bondDaysIn(q13, '2026-04') === 90 && bondDaysIn(q13, '2026-11') === 0, 'quarterly: Jan 92, Apr 90, nothing in other months');
 ok(near(bondGrossIn(d13, '2026-10'), 100000 * 0.1 / 365 * 30) && near(bondNetIn(d13, '2026-10', 0.1), 100000 * 0.1 / 365 * 30 * 0.9), 'gross and net follow the same days');
 const first = r({ dueDay: 13, depositDate: '2026-09-20' });
-ok(bondDaysIn(first, '2026-09') === 0 && bondDaysIn(first, '2026-10') === 24, 'first payment starts the day it was bought: 20 Sep to 13 Oct = 24');
+ok(bondDaysIn(first, '2026-09') === 0 && bondDaysIn(first, '2026-10') === 23, 'first payment starts the day it was bought: 20 Sep to 12 Oct = 23');
 const last = r({ dueDay: 13, maturityDate: '2026-12-05' });
-ok(bondDaysIn(last, '2026-12') === 21 && bondDaysIn(last, '2027-01') === 0, 'last payment ends the day before maturity: 14 Nov to 4 Dec = 21 days');
+ok(bondDaysIn(last, '2026-12') === 22 && bondDaysIn(last, '2027-01') === 0, 'last payment ends the day before maturity: 13 Nov to 4 Dec = 22 days');
 console.log(bad ? 'FAILED' : 'all passed'); process.exit(bad ? 1 : 0);
 {
   const { bondMonthSplit, bondAccrued } = await import('../js/calc.js');
