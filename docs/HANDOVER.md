@@ -48,6 +48,10 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.32.0
+
+- ui.js `iconForField`: `percent` fields always get the pct icon; the rupee word list uses whole-word matches for emi, sum and fee.
+
 ## State after 9.31.0
 
 - `formDialog` field `type: 'percent'` (ui.js): shows `rate * 100`, stores `value / 100` (rates stay decimals in the data). Use it for any new rate field.

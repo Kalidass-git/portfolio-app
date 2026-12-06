@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.32.0 – Percent icon on rate fields
+
+Interest rate boxes show a % icon (the chit and savings rate box showed a rupee sign because "Assumed" contains "sum"). The rupee icon now matches whole words only.
+
 ## Release 9.31.0 – Rates as percentages, maturity date filled from the tenure
 
 Interest rate fields (bond, FD / private lending, chit and savings, loan) now take a plain percentage: type 10.5, not 0.105. Existing entries show as percentages when edited; nothing stored changes. In the bond, FD / lending and chit / savings forms, the maturity date fills itself from the start date plus the tenure (years, months or days) as you type; you can still change the date by hand. The bond form has a new optional Tenure for this (it is not stored).
