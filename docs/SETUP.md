@@ -150,6 +150,15 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.34.0 – Chits: only this month's payable amount, no carry-over from last month
+
+The chit reserve on Home (Pending mandatory investments, and the Chits / Gold chits lines under Investing this month) no longer uses what you paid last month. A chit not yet paid this month reserves only the amount you set on it for this month; with none set it reserves nothing. The savings chit form has a new optional "Payable this month (₹)" box (gold chits keep their "Monthly instalment"). Chit amounts change every month, so update it each month. A chit with any payment this month still counts as paid.
+
+## Release 9.33.0 – Maturity amount in the FD table; clearer chit rows on Home
+
+- Fixed deposits show an "At maturity" column: the amount plus all its interest for a deposit whose interest is added to the balance, or just the amount (marked "interest paid out") when the interest is paid out along the way. The total row adds them up. On the phone it shows under Matures.
+- Home, Investing this month: the Chits and Gold chits lines in "Where the current investable amount can go" now say how many chits are still unpaid this month and that they are kept aside at last month's amounts (or the monthly amount set on the chit). Tap the line for the list. That money is already taken off the investable balance so it is there when you pay the chits.
+
 ## Release 9.32.0 – Percent icon on rate fields
 
 Interest rate boxes show a % icon (the chit and savings rate box showed a rupee sign because "Assumed" contains "sum"). The rupee icon now matches whole words only.

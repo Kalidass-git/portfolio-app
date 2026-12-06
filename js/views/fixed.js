@@ -11,6 +11,8 @@ const rerender = () => window.dispatchEvent(new Event('rerender'));
 const green = (v) => h('span', { class: 'pos' }, v);
 /** Interest only (never the amount lent or deposited): added to the balance, or paid out so far at the stated rate. */
 const interestSoFar = (x, asOf) => (x.principal > 0 ? (x.interestType === 'Payout' ? C.interestReceived(x, asOf) : x.accrued || 0) : 0);
+/** What an FD pays at the end: the amount plus all its interest when the interest is added to the balance; just the amount when the interest is paid out along the way. */
+const maturityAmount = (x) => (x.principal > 0 ? x.principal + (x.interestType === 'Payout' ? 0 : x.totalInterest || 0) : 0);
 const sumInterest = (list, asOf) => list.reduce((a, x) => a + interestSoFar(x, asOf), 0);
 
 /** Close a bond, FD or loan: record what came back, optionally credit a bank account, keep it in the Closed list. */
@@ -258,6 +260,8 @@ export function render() {
     { label: 'Per day', cls: 'r', get: (x) => money(x.daily) },
     { label: 'Matures', mob: 'under', mlabel: 'matures ', get: (x) => dateStr(x.maturityDate) },
   ];
+  // fixed deposits also show what they pay at maturity
+  const fdCols = depCols.flatMap((c) => (c.label === 'Matures' ? [{ label: 'At maturity', key: true, cls: 'r', mob: 'hide', render: (x) => (x.principal > 0 ? h('span', null, money(maturityAmount(x)), x.interestType === 'Payout' ? h('small', { style: { display: 'block' }, class: 'muted' }, 'interest paid out') : '') : '–'), total: (rs) => money(rs.reduce((a, x) => a + maturityAmount(x), 0)) }, c] : [c]));
   const depMobile = (key, midHead, midOf) => ({
     key, head: 'Name', midHead,
     first: (x) => ({ title: x.name, sub: x.account }),
@@ -265,10 +269,10 @@ export function render() {
     views: [
       { label: 'Amount · Rate', main: (x) => money(x.principal), sub: (x) => pct(x.rate, 2) },
       { label: 'Interest · Per day', main: (x) => (x.principal > 0 ? green(money(interestSoFar(x, all.asOf))) : '–'), sub: (x) => (x.principal > 0 ? money(x.daily) + ' a day' + (x.interestType === 'Payout' ? ' · paid out' : '') : null) },
-      { label: 'Matures', main: (x) => dateStr(x.maturityDate), sub: null },
+      { label: 'Matures', main: (x) => dateStr(x.maturityDate), sub: (x) => (key === 'fds' && x.principal > 0 ? money(maturityAmount(x)) + ' at maturity' + (x.interestType === 'Payout' ? ' (interest paid out)' : '') : null) },
     ],
   });
-  if (tab === 'fds') root.append(section('Fixed deposits', h('div', null, fb.bar, table(depCols, fb.rows, { mobile: depMobile('fds', 'Bank', (x) => x.issuer), footer: { label: 'Total', phone: false }, onRow: canEdit() ? (x) => depositForm('fd', data.fds.find((y) => y.id === x.id)) : null })),
+  if (tab === 'fds') root.append(section('Fixed deposits', h('div', null, fb.bar, table(fdCols, fb.rows, { mobile: depMobile('fds', 'Bank', (x) => x.issuer), footer: { label: 'Total', phone: false }, onRow: canEdit() ? (x) => depositForm('fd', data.fds.find((y) => y.id === x.id)) : null })),
     canEdit() ? [btn('Add FD', () => depositForm('fd'))] : null));
   if (tab === 'lending') root.append(section('Private lending',
     h('div', null, fb.bar, table(depCols, fb.rows, { mobile: depMobile('lending', 'Borrower', (x) => x.borrower), footer: { label: 'Total', phone: false }, onRow: canEdit() ? (x) => depositForm('lending', data.lending.find((y) => y.id === x.id)) : null })),

@@ -48,6 +48,15 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.34.0
+
+- `chitPending` (monthinvest.js): pending amount = the chit's `monthly` only (savings chit form: "Payable this month"; gold chit form: "Monthly instalment"). No last-month carry-over; rows carry `lastMonth` for the paid list only. The Chits cards on Savings → Chits ("Still to pay") use the same rule. `chitCards` still projects next month from the last three payments.
+
+## State after 9.33.0
+
+- fixed.js `maturityAmount(x)`: principal + `totalInterest` for Compound FDs, principal only for Payout. `fdCols` = depCols plus "At maturity" (FDs only, not private lending).
+- Home chit lines open `mandatoryDialog` (monthinvest.js `chitPending`: unpaid chits, amount = last month's payment, else the chit's `monthly`).
+
 ## State after 9.32.0
 
 - ui.js `iconForField`: `percent` fields always get the pct icon; the rupee word list uses whole-word matches for emi, sum and fee.
