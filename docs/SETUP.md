@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.31.0 – Rates as percentages, maturity date filled from the tenure
+
+Interest rate fields (bond, FD / private lending, chit and savings, loan) now take a plain percentage: type 10.5, not 0.105. Existing entries show as percentages when edited; nothing stored changes. In the bond, FD / lending and chit / savings forms, the maturity date fills itself from the start date plus the tenure (years, months or days) as you type; you can still change the date by hand. The bond form has a new optional Tenure for this (it is not stored).
+
 ## Release 9.30.0 – Bond interest counted the way issuers do
 
 A bond payment now covers the days from the previous payment day up to the day before its own due day (GoldenPi and other issuers count this way). A bond paying on the 1st: the 1 Dec coupon covers 1 to 30 Nov, and the 31 Dec maturity payment covers 1 to 30 Dec (30 days, interest does not run on the maturity day), matching the issuer's cashflow row by row. Before, the due day was counted in its own payment, so the last stretch was a day short. Total interest is unchanged; each payment moves by a day's interest.

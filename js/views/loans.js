@@ -14,7 +14,7 @@ export function loanForm(l) {
       { key: 'name', label: 'Loan name', required: true, hint: 'For example: Housing loan (SBI)' },
       { key: 'kind', label: 'Type', type: 'select', options: LOAN_KINDS },
       { key: 'amount', label: 'Outstanding now (₹)', type: 'number', required: true },
-      { key: 'rate', label: 'Interest rate a year (0.084 = 8.4%)', type: 'number', required: true },
+      { key: 'rate', label: 'Interest rate (% a year, e.g. 8.4)', type: 'percent', required: true },
       { key: 'emi', label: 'Monthly EMI (₹, if any)', type: 'number', half: true, hint: 'Leave empty for interest-only loans.' },
       { key: 'emiDay', label: 'EMI due on day', type: 'number', half: true, showIf: (v) => v.emi > 0, hint: 'Day of the month (1 to 31). Home warns you when it is close, due or overdue.' },
       { key: 'useFor', label: 'Used for', type: 'select', options: ['Own use', 'Lent out to earn interest'] },
