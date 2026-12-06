@@ -140,7 +140,7 @@ export function toneOfTitle(t) {
 const TONE_ICON = { out: 'down', in: 'up', inv: 'chart', '': 'edit' };
 const ICON_BY_KEY = [[/^(acct|account|bank|from|to|dest)/i, 'bank'], [/date|^(on|since|maturity|start|end|due)$/i, 'cal'], [/^(desc|description|name|title|label|scheme|symbol|issuer|party|borrower)/i, 'tag'],
   [/rate|pct|percent|return|yield/i, 'pct'], [/^(notes?|remark|memo)/i, 'note'], [/^(person|owner|nominee|member|holder)/i, 'user']];
-const iconForField = (f) => (f.type === 'number' && /amount|principal|value|price|cost|invested|premium|emi|balance|sum|deposit|salary|income|expense|fee/i.test(f.key + ' ' + f.label) ? 'rupee'
+const iconForField = (f) => (f.percent ? 'pct' : f.type === 'number' && /amount|principal|value|price|cost|invested|premium|\bemi\b|balance|\bsum\b|deposit|salary|income|expense|\bfee\b/i.test(f.key + ' ' + f.label) ? 'rupee'
   : (ICON_BY_KEY.find(([re]) => re.test(f.key)) || [])[1] || null);
 /**
  * A row of choice chips where tapping the lit one again clears it. options: [{ value, label, hint }]; each chip has its own colour (class ck-<value>).
