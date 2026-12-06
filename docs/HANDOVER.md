@@ -48,6 +48,11 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.31.0
+
+- `formDialog` field `type: 'percent'` (ui.js): shows `rate * 100`, stores `value / 100` (rates stay decimals in the data). Use it for any new rate field.
+- `C.maturityFromTenure(startISO, tenure, unit)` fills `maturityDate` through a field's `onInput` hook (fixed.js `autoMaturity`, cash.js `autoEnd`). tests/maturity.test.mjs.
+
 ## State after 9.30.0
 
 - `bondPeriod` now counts issuer-style: from the previous payment day (inclusive) to the day before the due day; first period from the purchase day; the final period to the day before maturity/closing. This replaces the older "day after previous payment through due day" rule quoted in earlier notes. The one-day gap against GoldenPi noted in 9.29.0 is gone (coupon 1 Nov to 30 Nov, last stretch 1 to 30 Dec). Tests bondmonth, bondpart and bondfinal hold the day counts.

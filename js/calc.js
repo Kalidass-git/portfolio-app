@@ -26,6 +26,13 @@ export function addMonths(isoDate, k) {
   const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
   return iso(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), Math.min(d, last)));
 }
+/** The date a deposit, bond or chit ends: the start date plus its tenure (in Years, Months or Days). '' when something is missing. */
+export function maturityFromTenure(startISO, tenure, unit) {
+  const n = Number(tenure);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startISO || '') || !(n > 0)) return '';
+  if (unit === 'Days') return iso(toMs(startISO) + Math.round(n) * DAY);
+  return addMonths(startISO, Math.round(n * (unit === 'Years' ? 12 : 1)));
+}
 const sum = (arr, f = (x) => x) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
 const ceil3 = (x) => (x >= 0 ? Math.ceil(x * 1000 - 1e-9) / 1000 : Math.floor(x * 1000 + 1e-9) / 1000); // Excel ROUNDUP(x,3)
 

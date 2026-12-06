@@ -459,6 +459,7 @@ const typeList = (data) => [...BASE_TYPES, ...(data.savingTypes || []).filter((t
 function savingForm(sv) {
   const isNew = !sv;
   const { data } = S;
+  const autoEnd = (input, inputs) => { const d = C.maturityFromTenure(inputs.depositDate.value, inputs.tenure.value, inputs.tenureUnit.value); if (d) inputs.maturityDate.value = d; };
   formDialog({
     title: isNew ? 'Add savings account' : 'Edit ' + sv.name, value: sv ? { ...sv, tenureUnit: sv.tenureType } : { type: 'Chit', compound: 'Monthly', tenureUnit: 'Months', holder: 'Kalidass' },
     fields: [
@@ -467,9 +468,9 @@ function savingForm(sv) {
       { key: 'newType', label: 'Name of the new type', type: 'text', required: true, showIf: (v) => v.type === NEWTYPE, hint: 'For example Post office, NSC, Sukanya, Gold savings. It appears in the type list from now on.' },
       { key: 'holder', label: 'Account holder', required: true },
       { key: 'organiser', label: 'Organiser / company (optional)', list: datalistId('org-list', data.savings.map((x) => x.organiser)), hint: 'Who runs the chit, or the insurer or bank. Only used to group things for your risk limits. Leave empty and the app works it out from the name.', showIf: (v) => v.type !== 'EPF' && v.type !== 'PPF' },
-      { key: 'rate', label: 'Assumed yearly rate (e.g. 0.0825 = 8.25%)', type: 'number', required: true, hint: 'Only used for the interest-per-day figure. The real return of a chit is the XIRR, worked out from your payments.' },
-      { key: 'depositDate', label: 'Start date', type: 'date' }, { key: 'maturityDate', label: 'Maturity date', type: 'date' },
-      { key: 'tenure', label: 'Tenure', type: 'number', half: true, hint: 'For a chit, Home stops counting it as a pending payment once this many months of payments are in.' }, { key: 'tenureUnit', label: 'Tenure unit', type: 'select', options: ['Months', 'Years', 'Days'], half: true },
+      { key: 'rate', label: 'Assumed yearly rate (%, e.g. 8.25)', type: 'percent', required: true, hint: 'Only used for the interest-per-day figure. The real return of a chit is the XIRR, worked out from your payments.' },
+      { key: 'depositDate', label: 'Start date', type: 'date', onInput: autoEnd }, { key: 'maturityDate', label: 'Maturity date', type: 'date' },
+      { key: 'tenure', label: 'Tenure', type: 'number', half: true, onInput: autoEnd, hint: 'For a chit, Home stops counting it as a pending payment once this many months of payments are in.' }, { key: 'tenureUnit', label: 'Tenure unit', type: 'select', options: ['Months', 'Years', 'Days'], half: true, onInput: autoEnd },
       { key: 'payout', label: 'Expected payout at the end (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'The amount you expect to receive. Leave it empty to project it from the assumed yearly rate. It gives an estimated XIRR while the chit runs. Close the chit with the real amount to get the actual XIRR.' },
       { key: 'nextPayment', label: 'Monthly payment for the remaining months (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you expect to pay each month from now to the end. Used for the estimated XIRR and the projected payout. Leave empty to assume the average paid so far.' },
       { key: 'desc', label: 'Notes / who to contact', type: 'textarea' },

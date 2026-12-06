@@ -180,13 +180,16 @@ const canSegment = (f, input) => f.type === 'select' && f.seg !== false && input
  * Form dialog. fields: [{key,label,type:'text'|'number'|'date'|'select'|'textarea'|'checkbox', options, required, step, hint, half, showIf(values)}]
  * onSave(values) may return false to keep the dialog open.
  */
-export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fields, value = {}, onSave, onDelete, extraActions = [], saveLabel = 'Save', deleteMessage = 'Delete this entry? This cannot be undone.' }) {
+export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fields: fieldsIn, value = {}, onSave, onDelete, extraActions = [], saveLabel = 'Save', deleteMessage = 'Delete this entry? This cannot be undone.' }) {
+  // type 'percent': the person types 10.5, the value kept is 0.105
+  const fields = fieldsIn.map((f) => (f.type === 'percent' ? { ...f, type: 'number', percent: true } : f));
   const inputs = {}, labels = {};
   let nextFn = null;
   const form = h('form', { class: 'form', novalidate: true });
   for (const f of fields) {
     let input;
     let v = value[f.key] ?? f.default ?? '';
+    if (f.percent && v !== '' && !Number.isNaN(Number(v))) v = Math.round(Number(v) * 1e6) / 1e4;
     if (f.type === 'date' && v === '' && f.required) { const n = new Date(); v = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
     if (f.type === 'select') {
       input = h('select', { name: f.key });
@@ -254,6 +257,7 @@ export function formDialog({ focus, title, sub = '', tone: toneIn, autoNext, fie
       const el = inputs[f.key];
       let val = f.type === 'checkbox' ? el.checked : el.value;
       if (f.type === 'number') val = val === '' ? null : Number(val);
+      if (f.percent && val != null && !Number.isNaN(val)) val = Math.round(val * 1e4) / 1e6;
       if (f.type === 'text' || f.type === 'textarea') val = val.trim();
       if (f.required && (val === '' || val == null || Number.isNaN(val))) { err.textContent = `${f.label} is required.`; el.focus(); return null; }
       out[f.key] = val;

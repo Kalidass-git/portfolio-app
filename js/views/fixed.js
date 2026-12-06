@@ -22,6 +22,7 @@ function closeItem(key, kind, it, suggested, label) {
     apply: (d, v, lid, iid) => { const t = d[key].find((x) => x.id === it.id); t.closed = { date: v.date, amount: v.amount, acct: v.acct || '', ledgerId: lid, ...(iid ? { interestLedgerId: iid } : {}), note: v.note || '' }; },
   });
 }
+const autoMaturity = (input, inputs) => { const m = inputs.maturityDate, d = C.maturityFromTenure(inputs.depositDate.value, inputs.tenure.value, inputs.tenureType.value); if (m && d) m.value = d; };
 /** Every payout of a bond from the day it was bought to maturity (with part-closed amounts added together), in a popup. */
 function scheduleDialog(b) {
   const { data, all } = S;
@@ -75,22 +76,23 @@ let firmView = 'company';   // the second bond chart: by issuer, or secured vs u
 function bondForm(b) {
   const isNew = !b;
   formDialog({
-    title: isNew ? 'Add bond' : 'Edit ' + b.name, value: b || { credit: 'Monthly', depositDate: C.todayISO(), principal: 200000 },
+    title: isNew ? 'Add bond' : 'Edit ' + b.name, value: b || { credit: 'Monthly', depositDate: C.todayISO(), principal: 200000, tenureType: 'Years' },
     fields: [
       { key: 'name', label: 'Name', required: true, hint: 'For example Navi_Aug26_Aug29' }, { key: 'holder', label: 'Account holder', required: true },
       { key: 'platform', label: 'Bought through', required: true, hint: 'Golden Pi, Groww, AIOnion…' }, { key: 'company', label: 'Issuer', required: true },
       { key: 'security', label: 'Secured or unsecured (optional)', type: 'select', options: [{ value: '', label: 'Not set' }, { value: 'secured', label: 'Secured' }, { value: 'unsecured', label: 'Unsecured' }], hint: 'Secured: backed by assets of the issuer. Unsecured: backed only by the issuer’s promise to pay.' },
-      { key: 'principal', label: 'Amount invested (₹)', type: 'number', required: true }, { key: 'rate', label: 'Interest rate (0.1075 = 10.75%)', type: 'number', required: true },
+      { key: 'principal', label: 'Amount invested (₹)', type: 'number', required: true }, { key: 'rate', label: 'Interest rate (% a year, e.g. 10.75)', type: 'percent', required: true },
       { key: 'credit', label: 'Interest paid', type: 'select', options: ['Monthly', 'Quarterly'] },
       { key: 'quarterMonth', label: 'Quarterly interest is paid in', type: 'select', options: C.QUARTER_CHOICES, showIf: (v) => v.credit === 'Quarterly', hint: 'Each payment covers the three months up to the month it is paid in.' },
       { key: 'dueRule', label: 'Interest due date (optional)', type: 'select', options: [{ value: '', label: 'Not set' }, { value: 'first', label: 'First day of the month' }, { value: 'last', label: 'Last day of the month' }, { value: 'day', label: 'A fixed day of the month' }], hint: 'When set, the bond shows under “Needs a look” on Home on that day.' },
       { key: 'dueDay', label: 'Day of the month (1 to 31)', type: 'number', showIf: (v) => v.dueRule === 'day' },
-      { key: 'depositDate', label: 'Bought on', type: 'date', required: true }, { key: 'maturityDate', label: 'Matures on', type: 'date', required: true },
+      { key: 'tenure', label: 'Tenure (optional)', type: 'number', half: true, onInput: autoMaturity, hint: 'Fills in the maturity date from the date bought.' }, { key: 'tenureType', label: 'Tenure unit', type: 'select', options: ['Years', 'Months', 'Days'], half: true, onInput: autoMaturity },
+      { key: 'depositDate', label: 'Bought on', type: 'date', required: true, onInput: autoMaturity }, { key: 'maturityDate', label: 'Matures on', type: 'date', required: true },
     ],
     onSave: (v) => {
       if (v.dueRule === 'day' && !(Number(v.dueDay) >= 1 && Number(v.dueDay) <= 31)) { toast('Enter a day between 1 and 31.', 'bad'); return false; }
       mutate((d) => {
-        const rec = { ...v }; if (!rec.security) delete rec.security; if (rec.credit === 'Quarterly') rec.quarterMonth = Number(rec.quarterMonth) || 0; else delete rec.quarterMonth; if (!rec.dueRule) { delete rec.dueRule; delete rec.dueDay; } else if (rec.dueRule !== 'day') delete rec.dueDay;
+        const rec = { ...v }; delete rec.tenure; delete rec.tenureType; if (!rec.security) delete rec.security; if (rec.credit === 'Quarterly') rec.quarterMonth = Number(rec.quarterMonth) || 0; else delete rec.quarterMonth; if (!rec.dueRule) { delete rec.dueRule; delete rec.dueDay; } else if (rec.dueRule !== 'day') delete rec.dueDay;
         if (isNew) d.bonds.push({ id: nextId('b', d.bonds), ...rec });
         else { const t = d.bonds.find((x) => x.id === b.id); Object.assign(t, rec); if (!rec.security) delete t.security; if (!('quarterMonth' in rec)) delete t.quarterMonth; if (!rec.dueRule) { delete t.dueRule; delete t.dueDay; } else if (rec.dueRule !== 'day') delete t.dueDay; }
       });
@@ -111,12 +113,12 @@ function depositForm(kind, it) {
       kind === 'fd' ? { key: 'issuer', label: 'Bank / issuer (optional)', list: datalistId('issuer-list', S.data.fds.map((x) => x.issuer)), hint: 'Used only to group deposits for your risk limits. Leave empty and the app works it out from the name.' } : { key: 'borrower', label: 'Lent to (optional)', list: datalistId('borrower-list', S.data.lending.map((x) => x.borrower)), hint: 'The person or company. Several loans to the same one are added together for your risk limits. Leave empty and the app uses the name.' },
       { key: 'account', label: kind === 'fd' ? 'Account holder' : 'Type', type: kind === 'fd' ? 'text' : 'select', options: ['Private', 'Family'], required: true },
       { key: 'principal', label: 'Amount (₹)', type: 'number', required: true, hint: kind === 'lending' ? 'Use a negative amount for money you borrowed to lend onward.' : '' },
-      { key: 'rate', label: 'Interest rate (0.086 = 8.6%)', type: 'number', required: true },
+      { key: 'rate', label: 'Interest rate (% a year, e.g. 8.6)', type: 'percent', required: true },
       { key: 'interestType', label: 'Interest', type: 'select', options: [{ value: 'Compound', label: 'Added to the balance (compound)' }, { value: 'Payout', label: 'Paid out regularly' }] },
       { key: 'compound', label: 'Compounding / payout', type: 'select', options: FREQ },
       { key: 'payoutAmount', label: 'Amount you receive each payout (₹, optional)', type: 'number', showIf: (v) => v.interestType === 'Payout', hint: 'What actually reaches you each month, quarter or year (as set in Compounding / payout). Interest received so far and the monthly income use it. Leave empty to use the rate.' },
-      { key: 'tenure', label: 'Tenure', type: 'number', half: true, required: true }, { key: 'tenureType', label: 'Tenure unit', type: 'select', options: ['Years', 'Months', 'Days'], half: true },
-      { key: 'depositDate', label: 'Started on', type: 'date', required: true }, { key: 'maturityDate', label: 'Matures on', type: 'date', required: true },
+      { key: 'tenure', label: 'Tenure', type: 'number', half: true, required: true, onInput: autoMaturity, hint: 'The maturity date is filled in from the start date and the tenure.' }, { key: 'tenureType', label: 'Tenure unit', type: 'select', options: ['Years', 'Months', 'Days'], half: true, onInput: autoMaturity },
+      { key: 'depositDate', label: 'Started on', type: 'date', required: true, onInput: autoMaturity }, { key: 'maturityDate', label: 'Matures on', type: 'date', required: true },
     ],
     onSave: (v) => mutate((d) => {
       const opt = kind === 'fd' ? 'issuer' : 'borrower';
