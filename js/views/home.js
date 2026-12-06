@@ -461,8 +461,8 @@ function investCard(data, all, planIn) {
     m.current < 0 ? h('p', { class: 'note warn' }, `The bank is short by ${money(-m.current)} for what is still expected this month.`) : null,
     h('h4', { style: { margin: '12px 0 4px' } }, 'Where the current investable amount can go'),
     m.current > 0.5 ? rowList([
-      mand.chits > 0.5 ? { title: 'Chits', sub: 'already set aside, from last month', value: money(mand.chits) } : null,
-      mand.gold > 0.5 ? { title: 'Gold chits', sub: 'already set aside, from last month', value: money(mand.gold) } : null,
+      mand.chits > 0.5 ? { title: 'Chits', sub: `${mand.pending.filter((r) => r.kind === 'chit').length} not paid yet this month, kept aside at last month’s amounts · tap for the list`, value: money(mand.chits), onClick: showMandatory } : null,
+      mand.gold > 0.5 ? { title: 'Gold chits', sub: `${mand.pending.filter((r) => r.kind === 'gold').length} not paid yet this month, kept aside at last month’s amounts · tap for the list`, value: money(mand.gold), onClick: showMandatory } : null,
       m.goldWanted > 0.5 ? { title: 'Gold', sub: 'what you bought last month, less this month so far', value: money(m.goldWanted) } : null,
       ...m.alloc.filter((r) => r.amount > 0.5).map((r) => ({ title: r.name, sub: m.rules ? `${P.classOf(r.cls).label} · ${r.priority != null ? 'priority ' + r.priority : 'no priority'}${r.fixed ? ' · fixed amount' : ''}${r.extra > 0.5 ? ' · includes ' + money(r.extra) + ' left over' : ''}` : `${P.classOf(r.cls).label} · ${Math.round(r.share * 100)}% of the rest, by your plan`, value: h('span', { class: 'inv' }, money(r.amount)) })),
     ].filter(Boolean)) : h('p', { class: 'empty' }, 'Nothing is free to invest right now.'),
