@@ -103,7 +103,7 @@ export function chitProjection(data, c, rate) {
 }
 /**
  * Chit and gold chit payments for this month. Every running chit (gold schemes such as GRT Savings Account included) is either paid, if anything was paid into it this month
- * (the amount can change every month, so any payment counts), or pending, for what it took last month (else its monthly instalment). A chit is over, and not listed, when it is closed,
+ * (the amount can change every month, so any payment counts), or pending, for the monthly amount set on the chit (nothing is carried over from last month, the amount changes every month). A chit is over, and not listed, when it is closed,
  * its end date has passed, or its payments reach its length (gold chits: also when their length in months has passed since the first payment).
  */
 export function chitPending(data, cur) {
@@ -116,9 +116,11 @@ export function chitPending(data, cur) {
     const ended = !!c.maturityDate && c.maturityDate.slice(0, 7) < cur;
     const finished = dur > 0 && !now && (count >= dur || (kind === 'gold' && !!first && monthsBetween(first.slice(0, 7), cur) >= dur));
     if (ended || finished) return;
-    const amount = last > 0 ? last : Number(c.monthly) > 0 ? Number(c.monthly) : 0;
+    // Only what is payable this month: the monthly amount set on the chit. Last month's payment is not carried over (chit amounts change every month),
+    // so a chit with no amount set and nothing paid yet this month reserves nothing.
+    const amount = Number(c.monthly) > 0 ? Number(c.monthly) : 0;
     if (!(amount > 0) && !(now > 0)) return;
-    rows.push({ name: c.name, kind, last: amount, paid: now, done: now > 0, pending: now > 0 ? 0 : amount, count, duration: dur });
+    rows.push({ name: c.name, kind, last: amount, lastMonth: last, paid: now, done: now > 0, pending: now > 0 ? 0 : amount, count, duration: dur });
   };
   for (const c of data.savings || []) if (c.type === 'Chit') add(c, 'chit');
   for (const c of (data.gold && data.gold.chits) || []) add(c, 'gold');

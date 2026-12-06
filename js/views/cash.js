@@ -472,6 +472,7 @@ function savingForm(sv) {
       { key: 'depositDate', label: 'Start date', type: 'date', onInput: autoEnd }, { key: 'maturityDate', label: 'Maturity date', type: 'date' },
       { key: 'tenure', label: 'Tenure', type: 'number', half: true, onInput: autoEnd, hint: 'For a chit, Home stops counting it as a pending payment once this many months of payments are in.' }, { key: 'tenureUnit', label: 'Tenure unit', type: 'select', options: ['Months', 'Years', 'Days'], half: true, onInput: autoEnd },
       { key: 'payout', label: 'Expected payout at the end (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'The amount you expect to receive. Leave it empty to project it from the assumed yearly rate. It gives an estimated XIRR while the chit runs. Close the chit with the real amount to get the actual XIRR.' },
+      { key: 'monthly', label: 'Payable this month (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you have to pay into it this month. Home keeps this amount aside until you pay it. Chit amounts change every month, so update it each month; leave it empty to keep nothing aside.' },
       { key: 'nextPayment', label: 'Monthly payment for the remaining months (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you expect to pay each month from now to the end. Used for the estimated XIRR and the projected payout. Leave empty to assume the average paid so far.' },
       { key: 'desc', label: 'Notes / who to contact', type: 'textarea' },
     ],
@@ -479,7 +480,7 @@ function savingForm(sv) {
       const rec = { ...v }; rec.tenureType = rec.tenureUnit; delete rec.tenureUnit;
       if (rec.type === NEWTYPE) { rec.type = rec.newType; d.savingTypes = [...new Set([...(d.savingTypes || []), rec.type])]; }
       delete rec.newType;
-      const blank = (k) => !(Number(rec[k]) > 0); const clear = ['payout', 'nextPayment'].filter(blank); clear.forEach((k) => delete rec[k]);
+      const blank = (k) => !(Number(rec[k]) > 0); const clear = ['payout', 'nextPayment', 'monthly'].filter(blank); clear.forEach((k) => delete rec[k]);
       rec.organiser = String(rec.organiser || '').trim(); if (!rec.organiser) delete rec.organiser;
       if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; }
     }),
@@ -519,7 +520,7 @@ function chitDueCards(data) {
     const draw = () => {
       const groups = (tab === 'due' ? cc.dueByOrg : cc.paidByOrg).filter((g) => g.amount > 0.5);
       body.replaceChildren(seg(), groups.length ? rowList(groups.map((g) => who(g, (x) => x.items.filter((i) => (tab === 'due' ? i.due : i.paid) > 0.5).map((i) => i.name).join(', ')))) : h('p', { class: 'empty' }, tab === 'due' ? 'Every chit is paid for this month.' : 'No chit has been paid yet this month.'),
-        h('p', { class: 'note' }, 'Grouped by Organiser / company (set on each chit). A chit counts as paid once anything is paid into it this month. “Still to pay” is what it took last month.'));
+        h('p', { class: 'note' }, 'Grouped by Organiser / company (set on each chit). A chit counts as paid once anything is paid into it this month. “Still to pay” is the monthly amount set on the chit.'));
     };
     draw(); dialog('Chits, ' + monthLabel(cur, true), body, [{ label: 'Done', class: 'primary', onclick: (c) => c() }]);
   };

@@ -427,11 +427,11 @@ function mandatoryDialog(mand) {
   const draw = () => {
     const seg = h('nav', { class: 'seg', 'aria-label': 'Pending or received' }, [['pending', `Pending (${mand.pending.length})`], ['received', `Received (${mand.done.length})`]].map(([k, l]) => h('a', { href: 'javascript:void 0', class: tab === k ? 'on' : '', 'aria-selected': String(tab === k), onclick: (e) => { e.preventDefault(); tab = k; draw(); } }, l)));
     const rows = tab === 'pending'
-      ? mand.pending.map((r) => ({ title: r.name, sub: `${kindText(r)} · took ${money(r.last)} last month`, value: h('span', { class: 'warn' }, money(r.pending)) }))
-      : mand.done.map((r) => ({ title: r.name, sub: `${kindText(r)}${r.last > 0 ? ' · last month ' + money(r.last) : ''}`, value: h('span', { class: 'pos' }, money(r.paid)), valueSub: 'paid this month' }));
+      ? mand.pending.map((r) => ({ title: r.name, sub: `${kindText(r)} · monthly amount set on the chit`, value: h('span', { class: 'warn' }, money(r.pending)) }))
+      : mand.done.map((r) => ({ title: r.name, sub: `${kindText(r)}${r.lastMonth > 0 ? ' · last month ' + money(r.lastMonth) : ''}`, value: h('span', { class: 'pos' }, money(r.paid)), valueSub: 'paid this month' }));
     body.replaceChildren(seg,
       rows.length ? rowList(rows) : h('p', { class: 'empty' }, tab === 'pending' ? 'Every running chit has a payment this month.' : 'No chit has been paid yet this month.'),
-      h('p', { class: 'note' }, 'A chit counts as paid once anything is paid into it this month, because the amount can change every month. Pending shows what it took last month. Gold chits run for the number of months set on Gold & others → Gold chits (11 by default); chits use their tenure.'));
+      h('p', { class: 'note' }, 'A chit counts as paid once anything is paid into it this month, because the amount can change every month. Pending shows the monthly amount set on the chit; a chit with no amount set reserves nothing. Gold chits run for the number of months set on Gold & others → Gold chits (11 by default); chits use their tenure.'));
   };
   draw();
   dialog('Chit payments, ' + monthLabel(C.monthKey(S.all.asOf), true), body, [{ label: 'Done', class: 'primary', onclick: (c) => c() }]);
@@ -461,8 +461,8 @@ function investCard(data, all, planIn) {
     m.current < 0 ? h('p', { class: 'note warn' }, `The bank is short by ${money(-m.current)} for what is still expected this month.`) : null,
     h('h4', { style: { margin: '12px 0 4px' } }, 'Where the current investable amount can go'),
     m.current > 0.5 ? rowList([
-      mand.chits > 0.5 ? { title: 'Chits', sub: `${mand.pending.filter((r) => r.kind === 'chit').length} not paid yet this month, kept aside at last month’s amounts · tap for the list`, value: money(mand.chits), onClick: showMandatory } : null,
-      mand.gold > 0.5 ? { title: 'Gold chits', sub: `${mand.pending.filter((r) => r.kind === 'gold').length} not paid yet this month, kept aside at last month’s amounts · tap for the list`, value: money(mand.gold), onClick: showMandatory } : null,
+      mand.chits > 0.5 ? { title: 'Chits', sub: `${mand.pending.filter((r) => r.kind === 'chit').length} not paid yet this month, kept aside at the monthly amount set on the chit · tap for the list`, value: money(mand.chits), onClick: showMandatory } : null,
+      mand.gold > 0.5 ? { title: 'Gold chits', sub: `${mand.pending.filter((r) => r.kind === 'gold').length} not paid yet this month, kept aside at the monthly amount set on the chit · tap for the list`, value: money(mand.gold), onClick: showMandatory } : null,
       m.goldWanted > 0.5 ? { title: 'Gold', sub: 'what you bought last month, less this month so far', value: money(m.goldWanted) } : null,
       ...m.alloc.filter((r) => r.amount > 0.5).map((r) => ({ title: r.name, sub: m.rules ? `${P.classOf(r.cls).label} · ${r.priority != null ? 'priority ' + r.priority : 'no priority'}${r.fixed ? ' · fixed amount' : ''}${r.extra > 0.5 ? ' · includes ' + money(r.extra) + ' left over' : ''}` : `${P.classOf(r.cls).label} · ${Math.round(r.share * 100)}% of the rest, by your plan`, value: h('span', { class: 'inv' }, money(r.amount)) })),
     ].filter(Boolean)) : h('p', { class: 'empty' }, 'Nothing is free to invest right now.'),

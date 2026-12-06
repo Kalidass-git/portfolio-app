@@ -17,16 +17,16 @@ ok(r.investable === 0 && r.stillToInvest === 0, 'tax month invests nothing');
 // money into a class with no line is reported
 r = splitMonth({ actualIn: 100000, planIn: 0, actualOut: 0, planOut: 0, bank: 0, lines, doneByClass: { gold: 5000 } });
 ok(r.unplanned.length === 1 && r.unplanned[0].cls === 'gold', 'unplanned');
-const cp = chitPending({ savings: [{ type: 'Chit', name: 'A', entries: [{ date: '2026-09-05', amount: 5000 }], maturityDate: '2026-12-15' }, { type: 'Chit', name: 'Done', entries: [{ date: '2026-09-05', amount: 5000 }], chitMonths: 1 }, { type: 'Chit', name: 'Ended', entries: [{ date: '2026-09-05', amount: 900 }], maturityDate: '2026-09-30' }, { type: 'Chit', name: 'Paid', entries: [{ date: '2026-09-05', amount: 900 }, { date: '2026-10-05', amount: 900 }] }], gold: { chits: [{ name: 'G', months: 11, entries: [{ date: '2026-09-02', amount: 3000 }] }] } }, '2026-10');
+const cp = chitPending({ savings: [{ type: 'Chit', name: 'A', monthly: 5000, entries: [{ date: '2026-09-05', amount: 5000 }], maturityDate: '2026-12-15' }, { type: 'Chit', name: 'Done', entries: [{ date: '2026-09-05', amount: 5000 }], chitMonths: 1 }, { type: 'Chit', name: 'Ended', entries: [{ date: '2026-09-05', amount: 900 }], maturityDate: '2026-09-30' }, { type: 'Chit', name: 'Paid', entries: [{ date: '2026-09-05', amount: 900 }, { date: '2026-10-05', amount: 900 }] }], gold: { chits: [{ name: 'G', months: 11, monthly: 3000, entries: [{ date: '2026-09-02', amount: 3000 }] }] } }, '2026-10');
 ok(cp.rows.length === 3 && cp.chits === 5000 && cp.gold === 3000 && cp.total === 8000, 'pending chits: running, finished by count, ended by date and paid are handled');
 ok(chitMonths({ tenure: 2, tenureType: 'Years' }, 'chit') === 24 && chitMonths({ months: 11 }, 'gold') === 11, 'chit duration');
 ok(chitMonths({ tenure: 20, tenureType: 'Months', chitMonths: 11 }, 'chit') === 20, 'tenure wins over an old duration');
 ok(chitMonths({}, 'gold') === 11 && chitMonths({}, 'gold', 9) === 9 && chitMonths({ months: 6 }, 'gold') === 6, 'gold chits run 11 months unless the setting or an old per-chit length says otherwise');
 ok(chitMonths({ startDate: '2026-01-10', maturityDate: '2026-12-20' }, 'chit') === 12 && chitMonths({ chitMonths: 9 }, 'chit') === 9, 'chits: dates, and an old duration when nothing else is set');
 // paid this month = done, whatever the amount; a running gold scheme counts; 11 months over = not pending
-const base = { settings: {}, savings: [{ type: 'Chit', name: 'Chit paid more', entries: [{ date: '2026-09-05', amount: 5000 }, { date: '2026-10-07', amount: 6500 }], chitMonths: 20 }, { type: 'Chit', name: 'Chit open', entries: [{ date: '2026-09-05', amount: 2000 }], chitMonths: 20 }],
-  gold: { chits: [{ name: 'Gold running', startDate: '2026-02-01', entries: [{ date: '2026-09-02', amount: 3000 }] }, { name: 'Gold over', startDate: '2025-10-01', entries: [{ date: '2026-09-02', amount: 3000 }] }, { name: 'Gold last month', startDate: '2025-11-01', entries: [{ date: '2026-09-02', amount: 3000 }, { date: '2026-10-02', amount: 3500 }] }],
-    schemes: [{ name: 'GRT scheme', active: true, entries: [{ date: '2026-09-12', amount: 4000 }] }, { name: 'Old scheme', active: false, entries: [{ date: '2026-09-12', amount: 4000 }] }] } };
+const base = { settings: {}, savings: [{ type: 'Chit', name: 'Chit paid more', entries: [{ date: '2026-09-05', amount: 5000 }, { date: '2026-10-07', amount: 6500 }], chitMonths: 20 }, { type: 'Chit', name: 'Chit open', monthly: 2000, entries: [{ date: '2026-09-05', amount: 2000 }], chitMonths: 20 }],
+  gold: { chits: [{ name: 'Gold running', monthly: 3000, startDate: '2026-02-01', entries: [{ date: '2026-09-02', amount: 3000 }] }, { name: 'Gold over', monthly: 3000, startDate: '2025-10-01', entries: [{ date: '2026-09-02', amount: 3000 }] }, { name: 'Gold last month', startDate: '2025-11-01', entries: [{ date: '2026-09-02', amount: 3000 }, { date: '2026-10-02', amount: 3500 }] }],
+    schemes: [{ name: 'GRT scheme', monthly: 4000, active: true, entries: [{ date: '2026-09-12', amount: 4000 }] }, { name: 'Old scheme', active: false, entries: [{ date: '2026-09-12', amount: 4000 }] }] } };
 const mp = chitPending(base, '2026-10');
 ok(mp.done.map((r) => r.name).sort().join() === 'Chit paid more,Gold last month' && mp.paidTotal === 10000, 'paid this month, any amount, is done: ' + mp.done.map((r) => r.name));
 ok(mp.pending.map((r) => r.name).sort().join() === 'Chit open,GRT scheme,Gold running' && mp.total === 9000 && mp.gold === 7000 && mp.chits === 2000, 'pending: open chit, gold chit and the running GRT scheme; the old scheme and the 12-month-old gold chit are not: ' + mp.pending.map((r) => r.name));
@@ -34,8 +34,8 @@ ok(chitPending({ ...base, settings: { goldChitMonths: 14 } }, '2026-10').pending
 // chit cards: due this month, paid this month, and next month projected from the last three payments, grouped by organiser
 const cd = { settings: {}, savings: [
   { type: 'Chit', name: '5L_Ravi', organiser: '', tenure: 20, tenureType: 'Months', entries: [{ date: '2026-07-05', amount: 4000 }, { date: '2026-08-05', amount: 4500 }, { date: '2026-09-05', amount: 5000 }, { date: '2026-10-07', amount: 5200 }] },
-  { type: 'Chit', name: '10L_Ravi', tenure: 20, tenureType: 'Months', entries: [{ date: '2026-08-05', amount: 9000 }, { date: '2026-09-05', amount: 9500 }] },
-  { type: 'Chit', name: 'Sri chit', organiser: 'Sri Fin', maturityDate: '2026-10-30', entries: [{ date: '2026-09-05', amount: 1000 }] },
+  { type: 'Chit', name: '10L_Ravi', monthly: 9500, tenure: 20, tenureType: 'Months', entries: [{ date: '2026-08-05', amount: 9000 }, { date: '2026-09-05', amount: 9500 }] },
+  { type: 'Chit', name: 'Sri chit', monthly: 1000, organiser: 'Sri Fin', maturityDate: '2026-10-30', entries: [{ date: '2026-09-05', amount: 1000 }] },
   { type: 'Chit', name: 'Last one', organiser: 'Sri Fin', tenure: 3, tenureType: 'Months', entries: [{ date: '2026-08-05', amount: 700 }, { date: '2026-09-05', amount: 700 }, { date: '2026-10-05', amount: 700 }] }], gold: { chits: [] } };
 const cc = chitCards(cd, '2026-10');
 ok(chitOrganiser(cd.savings[0]) === 'Ravi' && chitOrganiser(cd.savings[1]) === 'Ravi' && chitOrganiser(cd.savings[2]) === 'Sri Fin', 'organiser from the name or the field');
@@ -46,4 +46,7 @@ ok(cc.next === '2026-11' && cc.proj.map((r) => r.name + ':' + r.amount).sort().j
 ok(cc.projByOrg.length === 1 && cc.projByOrg[0].org === 'Ravi' && cc.projByOrg[0].amount === 14150, 'projection grouped by organiser');
 const pj = expenseProjection({ spend: [{ name: 'Groceries & needs', amount: 10000 }, { name: 'Rent', amount: 20000 }, { name: 'Medical', amount: 2000 }] }, '2026-10-10');
 ok(pj.left === 21 && Math.round(pj.total) === 25200 && pj.rows.length === 2, 'projection skips rent: (10000+2000)/10*21');
+// last month's payment is not carried over: a chit with no amount set and nothing paid this month reserves nothing
+const nc = chitPending({ savings: [{ type: 'Chit', name: 'No amount', entries: [{ date: '2026-09-05', amount: 5000 }] }], gold: { chits: [] } }, '2026-10');
+ok(nc.total === 0 && nc.pending.length === 0, 'no carry-over of last month: ' + nc.total);
 console.log(bad ? 'FAILED' : 'all passed'); process.exit(bad ? 1 : 0);
