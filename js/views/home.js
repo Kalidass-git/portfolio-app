@@ -9,6 +9,7 @@ import { usualPace, paceSentence, lineTone } from '../spendpace.js';
 import { monthReport, statusOf } from '../budgetreport.js';
 import { budgetLines } from '../categories.js';
 import { claimSummary } from '../claims.js';
+import { oweSummary } from '../owes.js';
 import * as N from '../needs.js';
 import { pools as yearPools, yearOutlook, interestIdeas } from '../yearcover.js';
 import { rateHistory, ageText } from './gold.js';
@@ -945,14 +946,21 @@ function yearCard(data, all) {
       ideas.length ? h('p', { class: 'note' }, 'Rule-based ideas from your own holdings, not investment advice. Check safety and lock-in before moving money.') : null)));
 }
 
-/** Money paid for a company or a friend that has not come back yet. Not spending; shown only while something is due. */
+/** Money others still owe you (paid for a company or a friend) and money you owe. Not spending or income; shown only while something is open. */
 function claimCard(data) {
-  const sum = claimSummary(data);
-  if (!sum.people.length) return null;
-  const n = sum.people.reduce((a, p) => a + p.count, 0);
-  return section('To claim back · ' + money(sum.total), h('div', null,
-    rowList(sum.people.slice(0, 6).map((p) => ({ title: p.from, sub: `${p.count} ${p.count === 1 ? 'claim' : 'claims'} · since ${dateStr(p.oldest)}`, value: money(p.pending), tone: 'warn', onClick: () => { location.hash = '#/cash/claims'; } }))),
-    h('p', { class: 'note' }, `${n} ${n === 1 ? 'payment' : 'payments'} you made for others. They are not counted as spending or in budgets.`)));
+  const sum = claimSummary(data), owe = oweSummary(data);
+  if (!sum.people.length && !owe.people.length) return null;
+  const n = sum.people.reduce((a, p) => a + p.count, 0), net = sum.total - owe.total;
+  const head = sum.people.length && owe.people.length ? `Claims & dues · net ${net < 0 ? '−' : ''}${money(Math.abs(net))}` : sum.people.length ? 'To claim back · ' + money(sum.total) : 'You owe · ' + money(owe.total);
+  const go = () => { location.hash = '#/cash/claims'; };
+  return section(head, h('div', null,
+    sum.people.length ? h('div', null,
+      owe.people.length ? h('p', { class: 'note', style: { margin: '0 0 4px' } }, 'To receive · ' + money(sum.total)) : null,
+      rowList(sum.people.slice(0, 5).map((p) => ({ title: p.from, sub: `${p.count} ${p.count === 1 ? 'claim' : 'claims'} · since ${dateStr(p.oldest)}`, value: money(p.pending), tone: 'warn', onClick: go })))) : null,
+    owe.people.length ? h('div', { style: sum.people.length ? { marginTop: 10 } : null },
+      sum.people.length ? h('p', { class: 'note', style: { margin: '0 0 4px' } }, 'You owe · ' + money(owe.total)) : null,
+      rowList(owe.people.slice(0, 5).map((p) => ({ title: p.to, sub: `${p.count} ${p.count === 1 ? 'amount' : 'amounts'} · since ${dateStr(p.oldest)}`, value: money(p.pending), tone: 'neg', onClick: go })))) : null,
+    h('p', { class: 'note' }, (n ? `${n} ${n === 1 ? 'payment' : 'payments'} you made for others. ` : '') + 'None of this is counted as spending, income or in budgets.')));
 }
 export function render() {
   const { all, data } = S;

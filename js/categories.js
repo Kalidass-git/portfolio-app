@@ -26,7 +26,7 @@ const lc = (s) => (s || '').trim().toLowerCase();
 export function deriveKind(name, types = []) {
   const n = lc(name);
   if (/^investment/.test(n)) return 'investment';
-  if (n === 'transfer' || n === 'withdrawal' || n === 'claim back') return 'transfer';
+  if (n === 'transfer' || n === 'withdrawal' || n === 'claim back' || n === 'owed back') return 'transfer';
   if (types.length && types.every((t) => t === 'Income')) return 'income';
   return 'expense';
 }

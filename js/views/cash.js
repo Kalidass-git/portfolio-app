@@ -12,6 +12,7 @@ import { sortFilterBar } from '../mobilebar.js';
 import { monthGroups } from '../ui.js';
 import { openSummary, closedSummary } from '../savingsummary.js';
 import * as CL from '../claims.js';
+import * as OW from '../owes.js';
 import { NEEDS, NEED_KEYS } from '../needs.js';
 
 /** Calendar and financial year (April to March) choices for the date filter. */
@@ -26,7 +27,7 @@ const inPeriod = (v, date, asOf) => { if (v === 'all') return true; if (v.starts
 let fAcct = 'all', fMonth = null, fText = '', fKind = 'all', limit = 60;
 let fCat = 'all', fAmtOp = 'any', fAmtVal = '', fSort = 'date', fDir = 'desc';
 let fCats = { mode: 'all', cats: [] }, fView = 'entries';   // fCats: tick several categories to show only them or to leave them out; fView: entries, by category or by description
-const TABS = [['accounts', 'Accounts'], ['ledger', 'Transactions'], ['claims', 'To claim back']];
+const TABS = [['accounts', 'Accounts'], ['ledger', 'Transactions'], ['claims', 'Claims & dues']];
 /** Open the transactions list, optionally pre-filtered. Used by links from other screens. */
 export function openLedger({ text = '', month = null, acct = 'all', kind = 'all' } = {}) { fText = text; fMonth = month; fAcct = acct; fKind = kind; limit = 60; location.hash = '#/cash/ledger'; }
 
@@ -251,7 +252,8 @@ export function splitForm(entry) {
 
 export function txnForm(entry, preset) {
   if (entry && entry.transferId) return transferForm(entry);
-  if (entry && entry.claimFor) { toast('This is money paid back to you. Undo it from To claim back.', 'bad'); location.hash = '#/cash/claims'; return; }
+  if (entry && entry.claimFor) { toast('This is money paid back to you. Undo it from Claims & dues.', 'bad'); location.hash = '#/cash/claims'; return; }
+  if (entry && (entry.oweId || entry.owePay)) { toast('This entry belongs to money you owe. Change it from Claims & dues.', 'bad'); location.hash = '#/cash/claims'; return; }
   const { data } = S;
   const accts = data.accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.holder}` }));
   const known = new Map(data.categories.map((c) => [c.desc.toLowerCase(), c.category]));
@@ -691,25 +693,86 @@ function receivedForm(person) {
   });
 }
 
+// ----- money I owe: a friend who lent you cash, a bill somebody paid for you -----
+const acctOptions = (data) => data.accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.holder}` }));
+/** Add money you owe. It can also come into a bank account (a credit that is not income). */
+function oweForm(rec) {
+  const { data } = S, accts = acctOptions(data);
+  formDialog({
+    title: rec ? 'Money I owe' : 'Add money I owe', saveLabel: 'Save', deleteMessage: 'Delete this record? The bank entry made for it is removed too.',
+    value: rec ? { to: rec.to, amount: rec.amount, date: rec.date, note: rec.note || '' } : { to: '', amount: '', date: C.todayISO(), note: '', acct: '' },
+    fields: [
+      { key: 'to', label: 'Who you owe', type: 'text', required: true, suggest: () => OW.owePeople(data), hint: 'A friend, a relative, a company.' },
+      { key: 'amount', label: 'Amount (₹)', type: 'number', required: true, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true },
+      { key: 'note', label: 'What for (optional)', type: 'text' },
+      ...(rec ? [] : [{ key: 'acct', label: 'Did the money come into a bank account?', type: 'select', options: [{ value: '', label: 'No, it is not in my bank (cash, or somebody paid for me)' }, ...accts.map((a) => ({ value: a.value, label: 'Yes, into ' + a.label }))], hint: 'If yes, it is added to that account as money received, but it is not counted as income.' }]),
+    ],
+    onSave: (v) => {
+      try {
+        mutate((d) => {
+          if (rec) OW.editOwe(d, rec.id, { to: v.to, amount: Number(v.amount), date: v.date, note: v.note });
+          else { OW.ensureCategory(d, CAT); OW.addOwe(d, { to: v.to, amount: Number(v.amount), date: v.date, note: v.note, acct: v.acct || null }); }
+        });
+      } catch (e) { toast(e.message, 'bad'); return false; }
+      toast(rec ? 'Saved' : 'Added');
+    },
+    onDelete: rec && !rec.payments.length ? () => { try { mutate((d) => OW.deleteOwe(d, rec.id)); } catch (e) { toast(e.message, 'bad'); return false; } } : null,
+  });
+}
+/** Pay somebody back: the oldest records are paid first. Can also come out of a bank account. */
+function payOweForm(person) {
+  const { data } = S, sum = OW.oweSummary(data);
+  if (!sum.people.length) { toast('You do not owe anyone right now.', 'bad'); return; }
+  const first = person || sum.people[0].to, accts = acctOptions(data);
+  const owing = (name) => (sum.people.find((p) => p.to === name) || { pending: 0 }).pending;
+  formDialog({
+    title: 'Money paid back', saveLabel: 'Save', value: { to: first, amount: owing(first), date: C.todayISO(), acct: '' },
+    fields: [
+      { key: 'to', label: 'Paid to', type: 'select', options: sum.people.map((p) => ({ value: p.to, label: `${p.to} · ${money(p.pending)} owed` })), required: true,
+        onInput: (el, inputs) => { inputs.amount.value = owing(el.value); } },
+      { key: 'amount', label: 'Amount (₹)', type: 'number', required: true, half: true, hint: 'Part payments are fine. The oldest are paid first.' }, { key: 'date', label: 'Date', type: 'date', required: true, half: true },
+      { key: 'acct', label: 'Paid from', type: 'select', options: [{ value: '', label: 'Not from my bank (cash)' }, ...accts.map((a) => ({ value: a.value, label: a.label }))], hint: 'From a bank account it is added as money paid out, but it is not counted as spending.' },
+    ],
+    onSave: (v) => {
+      try { mutate((d) => { OW.ensureCategory(d, CAT); OW.payOwe(d, { to: v.to, amount: Number(v.amount), date: v.date, acct: v.acct || null }); }); }
+      catch (e) { toast(e.message, 'bad'); return false; }
+      toast('Payment recorded');
+    },
+  });
+}
+
 export function claimsTab() {
-  const { data } = S, sum = CL.claimSummary(data), paid = CL.repayments(data);
+  const { data } = S, sum = CL.claimSummary(data), paid = CL.repayments(data), owe = OW.oweSummary(data), mine = OW.payments(data);
   const wrap = h('div');
-  if (!sum.people.length && !paid.length) {
-    wrap.append(h('div', { class: 'card' }, h('p', { class: 'empty' }, 'Nothing to claim back yet. When you pay something that a company or a friend will repay, add the transaction and fill “Claim back from”. It stays out of your spending and shows here until the money comes back.'),
-      canEdit() ? btn('Add transaction', () => txnForm(), 'primary') : null));
+  const none = !sum.people.length && !paid.length && !owe.people.length && !mine.length;
+  const adds = canEdit() ? h('div', { class: 'btn-row', style: { margin: '14px 0' } }, btn('Add money I owe', () => oweForm(), 'primary'), btn('Add transaction to claim back', () => txnForm())) : null;
+  if (none) {
+    wrap.append(h('div', { class: 'card' }, h('p', { class: 'empty' }, 'Nothing to claim back or to pay back yet. When you pay something that a company or a friend will repay, add the transaction and fill “Claim back from”. When you owe somebody, add it here. Neither is counted as spending or income.'), adds));
     return wrap;
   }
-  const oldest = sum.people.length ? sum.people.map((p) => p.oldest).sort()[0] : null;
-  wrap.append(h('div', { class: 'stats' }, stat('Yet to receive', money(sum.total), sum.people.length ? `from ${sum.people.length} ${sum.people.length === 1 ? 'person or company' : 'people and companies'}` : 'everything is paid back'),
+  const oldest = sum.people.length ? sum.people.map((p) => p.oldest).sort()[0] : null, net = sum.total - owe.total;
+  wrap.append(h('div', { class: 'stats' },
+    stat('Yet to receive', money(sum.total), sum.people.length ? `from ${sum.people.length} ${sum.people.length === 1 ? 'person or company' : 'people and companies'}` : 'everything is paid back'),
+    stat('You owe', money(owe.total), owe.people.length ? `to ${owe.people.length} ${owe.people.length === 1 ? 'person' : 'people'}` : 'nothing pending'),
+    sum.people.length && owe.people.length ? stat('Net', (net < 0 ? '−' : '') + money(Math.abs(net)), net >= 0 ? 'more to receive than to pay' : 'more to pay than to receive') : null,
     oldest ? stat('Waiting since', dateStr(oldest), 'the oldest unpaid claim') : null));
+  if (canEdit()) wrap.append(adds);
   for (const p of sum.people) {
-    wrap.append(section(`${p.from} · ${money(p.pending)} due`, h('div', null,
+    wrap.append(section(`${p.from} owes you · ${money(p.pending)}`, h('div', null,
       rowList(p.claims.map((c) => ({ title: c.desc, sub: `${dateStr(c.date)} · was ${c.cat}${c.received > 0 ? ` · ${money(c.received)} of ${money(c.amount)} received` : ''}`, value: money(c.pending), tone: 'warn',
         onClick: canEdit() ? () => txnForm(data.ledger.find((e) => e.id === c.id)) : null }))),
       canEdit() ? h('div', { class: 'btn-row', style: { marginTop: 10 } }, btn('Money received', () => receivedForm(p.from), 'primary')) : null)));
   }
-  if (paid.length) wrap.append(section('Paid back', rowList(paid.slice(0, 30).map((r) => ({ title: `${r.from || 'Received'} · ${money(r.amount)}`, sub: `${dateStr(r.date)} · ${r.parts.map((x) => x.claim.desc).join(', ')}`, value: money(r.amount), tone: 'pos',
+  for (const p of owe.people) {
+    wrap.append(section(`You owe ${p.to} · ${money(p.pending)}`, h('div', null,
+      rowList(p.items.map((o) => ({ title: o.note || 'Owed to ' + p.to, sub: `${dateStr(o.date)}${o.creditId ? ' · came into your bank' : ''}${o.paid > 0 ? ` · ${money(o.paid)} of ${money(o.amount)} paid back` : ''}`, value: money(o.pending), tone: 'neg',
+        onClick: canEdit() ? () => oweForm(o) : null }))),
+      canEdit() ? h('div', { class: 'btn-row', style: { marginTop: 10 } }, btn('Money paid back', () => payOweForm(p.to), 'primary')) : null)));
+  }
+  if (paid.length) wrap.append(section('Paid back to you', rowList(paid.slice(0, 30).map((r) => ({ title: `${r.from || 'Received'} · ${money(r.amount)}`, sub: `${dateStr(r.date)} · ${r.parts.map((x) => x.claim.desc).join(', ')}`, value: money(r.amount), tone: 'pos',
     onClick: canEdit() ? async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} from ${r.from} goes back to “yet to receive”.` + (r.linked ? ' The bank entry keeps its old category.' : ' The entry added for it is removed.'), 'Undo')) mutate((d) => CL.undoRepayment(d, r.id)); } : null }))
     , { empty: 'Nothing paid back yet.' })));
+  if (mine.length) wrap.append(section('Paid back by you', rowList(mine.slice(0, 30).map((r) => ({ title: `${r.to} · ${money(r.amount)}`, sub: `${dateStr(r.date)}${r.debitId ? ' · paid from your bank' : ' · cash'}`, value: money(r.amount), tone: 'pos',
+    onClick: canEdit() ? async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} goes back to “you owe ${r.to}”.` + (r.debitId ? ' The bank entry made for it is removed.' : ''), 'Undo')) mutate((d) => OW.undoPayment(d, r.id)); } : null })))));
   return wrap;
 }

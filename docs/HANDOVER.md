@@ -48,6 +48,12 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.35.0
+
+- js/owes.js is the mirror of claims.js: `data.owed` = `[{ id, to, amount, date, note, creditId?, paid: [{ id, date, amount, debitId? }] }]` (optional key, older files untouched). Bank entries made for it sit in the transfer category "Owed back" and carry `oweId` (credit) or `owePay` (debit); the transaction form refuses to edit them and sends you to Claims & dues. `payOwe` pays oldest first, one payment id spans several records. tests/owes.test.mjs.
+- cash.js: tab label "Claims & dues" (hash still `#/cash/claims`), `oweForm`, `payOweForm`; home.js `claimCard` shows both sides with the net.
+- Not done: owed money is not a liability in net worth, and claims are not an asset (as before).
+
 ## State after 9.34.0
 
 - `chitPending` (monthinvest.js): pending amount = the chit's `monthly` only (savings chit form: "Payable this month"; gold chit form: "Monthly instalment"). No last-month carry-over; rows carry `lastMonth` for the paid list only. The Chits cards on Savings → Chits ("Still to pay") use the same rule. `chitCards` still projects next month from the last three payments.
