@@ -86,12 +86,22 @@ export const isSaving = () => !!flight || pushPending;
 /** Upload now if something is waiting. Used when the app comes back to the front or the network returns. */
 export function kick() { if (S.remote && S.role === 'owner' && S.meta.dirty && !flight) { clearTimeout(retryTimer); retryN = 0; schedulePush(300); } }
 /** Apply a change to the data. Owner only. Saves locally right away and syncs to Drive shortly after. */
+/** Lists whose records carry their own `updatedAt`: the time the record was added or last changed, so a table can show what was updated and when. */
+export const STAMPED = ['bonds', 'fds', 'lending', 'receivables', 'savings'];
+const recKey = (r) => JSON.stringify(r, (k, v) => (k === 'updatedAt' ? undefined : v));
+const fingerprints = (d) => Object.fromEntries(STAMPED.map((k) => [k, new Map((Array.isArray(d[k]) ? d[k] : []).map((r) => [r.id, recKey(r)]))]));
+/** Give every record of the STAMPED lists that is new or different from `before` the current time. */
+export function stampChanges(draft, before, now = new Date().toISOString()) {
+  for (const k of STAMPED) for (const r of Array.isArray(draft[k]) ? draft[k] : []) if (r && typeof r === 'object' && before[k].get(r.id) !== recKey(r)) r.updatedAt = now;
+}
 export function mutate(fn) {
   if (S.role !== 'owner') throw new Error('This device has read-only access.');
   let draft = S.data;
   const before = JSON.stringify(draft); // a change that fails half way must not leave half a change behind
+  const prints = fingerprints(draft);
   try {
     fn(draft);
+    stampChanges(draft, prints);
     materialize(draft); materializeFunds(draft); // holdings follow the trades once a Groww history is imported
     const bad = sanity(draft);
     if (bad.length) throw new Error('That change would have damaged the data (' + bad[0] + '), so it was cancelled.');

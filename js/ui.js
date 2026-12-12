@@ -59,6 +59,19 @@ export function compact(n) {
 export const pct = (n, d = 1) => (n == null || isNaN(n) ? '–' : (n * 100).toFixed(d) + '%');
 export const signed = (n, f = money) => (n > 0 ? '+' : '') + f(n);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** When a record was last added or changed (its `updatedAt` stamp): "Today", "3 days ago" and the date. Records from before the stamp existed show a dash. */
+export function agoText(ts, now = new Date()) {
+  if (!ts) return '';
+  const t = new Date(ts); if (Number.isNaN(t.getTime())) return '';
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const n = Math.round((day(now) - day(t)) / 86400000);
+  return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 45 ? `${n} days ago` : n < 700 ? `${Math.round(n / 30.4)} months ago` : `${Math.round(n / 365)} years ago`;
+}
+export const updatedOn = (ts) => { const t = ts ? new Date(ts) : null; return t && !Number.isNaN(t.getTime()) ? dateStr(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`) : '–'; };
+/** A table column for it: the date with how long ago under it. Not drawn on phones as its own column (it goes under the name). */
+export const updatedCol = () => ({ label: 'Updated', mob: 'under', mlabel: 'updated ', get: (x) => (x.updatedAt ? updatedOn(x.updatedAt) + ' · ' + agoText(x.updatedAt) : '–'), render: (x) => (x.updatedAt ? h('span', { title: new Date(x.updatedAt).toLocaleString('en-IN') }, updatedOn(x.updatedAt), h('small', { class: 'muted', style: { display: 'block' } }, agoText(x.updatedAt))) : h('span', { class: 'muted' }, '–')), mu: (x) => (x.updatedAt ? agoText(x.updatedAt) : null) });
+/** The matching phone view for a table (see table's `mobile.views`). */
+export const updView = { label: 'Updated', main: (x) => updatedOn(x.updatedAt), sub: (x) => agoText(x.updatedAt) || 'not tracked yet' };
 export const dateStr = (s) => (s ? `${Number(s.slice(8, 10))} ${MON[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}` : '–');
 export const monthLabel = (m, long = false) => `${long ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m.slice(5, 7)) - 1] : MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 export const posNeg = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');

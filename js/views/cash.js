@@ -1,6 +1,6 @@
 import { S, mutate, nextId } from '../store.js';
 import * as C from '../calc.js';
-import { h, money, dateStr, monthLabel, section, table, btn, formDialog, dialog, canEdit, toast, num, segTabs, subTab, route, setOptions, monthOptions } from '../ui.js';
+import { h, money, dateStr, monthLabel, section, table, btn, formDialog, dialog, canEdit, toast, num, segTabs, subTab, route, setOptions, monthOptions, updatedCol, updView } from '../ui.js';
 import * as CAT from '../categories.js';
 import { hbars } from '../charts.js';
 import { closeForm, reopen, removeCredits } from './closing.js';
@@ -555,6 +555,7 @@ export function savingsTab(only) {
         ...(withX ? [{ label: 'XIRR', mob: 'under', mlabel: 'XIRR ', cls: 'r', render: xirrCell }] : []),
         { label: 'Interest / day', cls: 'r', get: (s) => money(s.daily), total: (rs) => money(rs.reduce((a, s) => a + s.daily, 0)) },
         { label: 'Matures', mob: 'under', mlabel: 'matures ', get: (s) => dateStr(s.maturityDate) },
+        updatedCol(),
       ], list, { footer: { label: 'Total' }, mobile: {
         key: 'sav-' + title, head: 'Name', midHead: 'Matures',
         first: (s) => ({ title: s.name, sub: s.holder }),
@@ -562,6 +563,7 @@ export function savingsTab(only) {
         views: [
           { label: 'Invested · Rate', main: (s) => money(s.principal), sub: (s) => 'rate ' + (s.rate * 100).toFixed(2) + '%', total: (rs) => ({ main: money(rs.reduce((a, s) => a + s.principal, 0)) }) },
           { label: withX ? 'XIRR · Per day' : 'Per day', main: (s) => (withX ? xirrCell(s) : money(s.daily)), sub: (s) => (withX ? money(s.daily) + ' a day' : null), total: (rs) => ({ main: money(rs.reduce((a, s) => a + s.daily, 0)) + ' a day' }) },
+          updView,
         ] }, onRow: openSaving, empty: 'No accounts of this kind.' }),
       canEdit() ? [btn('Add savings account', () => savingForm())] : null));
     if (title === 'Chits') wrap.append(h('p', { class: 'note' }, 'For a running chit the XIRR (marked ≈) is an estimate: it uses the “Expected payout” if you entered one, otherwise the assumed yearly rate. When the chit ends, press “Close it”, enter the date you received the money and the amount you actually got after commission, and the real XIRR appears here and under Closed.'));

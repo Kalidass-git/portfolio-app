@@ -48,6 +48,11 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.36.0
+
+- store.js `mutate` stamps `updatedAt` (ISO time) on every record of `STAMPED` (bonds, fds, lending, receivables, savings) that is new or differs from before (the stamp itself is ignored in the comparison). `merge.js` already takes the later `updatedAt` at any depth. ui.js `updatedCol()` / `updView` / `agoText` show it; add `updatedCol()` to any new table of those lists. Gold chits and schemes are not stamped yet. tests/updated.test.mjs.
+- equity-import.js: default mode is now `add`.
+
 ## State after 9.35.0
 
 - js/owes.js is the mirror of claims.js: `data.owed` = `[{ id, to, amount, date, note, creditId?, paid: [{ id, date, amount, debitId? }] }]` (optional key, older files untouched). Bank entries made for it sit in the transfer category "Owed back" and carry `oweId` (credit) or `owePay` (debit); the transaction form refuses to edit them and sends you to Claims & dues. `payOwe` pays oldest first, one payment id spans several records. tests/owes.test.mjs.
