@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.37.0 – Savings and EPF detail refreshes when you add or edit an entry
+
+The account window (EPF, PPF, chits, RDs and the like) now updates the moment an entry is saved: the entries list, the balance and a new "last updated" date and age in its header. "Add entry" keeps the window open instead of closing it, so the new entry shows straight away. Before, the list and balance stayed as they were until you closed and reopened it.
+
 ## Release 9.36.0 – "Last updated" on fixed income, savings and chits; Groww import defaults to new purchases only
 
 - Bonds, FDs, private lending, money to receive, savings and chits now keep a **last updated** time on every record. It is set whenever you add or change the record, including adding a payment to a chit. Each of those tables has an **Updated** column (date, and how long ago), and on the phone an "Updated" view in the column chip. Records you have not touched since this version show a dash until their next change.

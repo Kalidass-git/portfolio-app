@@ -1,6 +1,6 @@
-import { S, mutate, nextId } from '../store.js';
+import { S, mutate, nextId, subscribe } from '../store.js';
 import * as C from '../calc.js';
-import { h, money, dateStr, monthLabel, section, table, btn, formDialog, dialog, canEdit, toast, num, segTabs, subTab, route, setOptions, monthOptions, updatedCol, updView } from '../ui.js';
+import { h, money, dateStr, monthLabel, section, table, btn, formDialog, dialog, canEdit, toast, num, segTabs, subTab, route, setOptions, monthOptions, updatedCol, updView, updatedOn, agoText } from '../ui.js';
 import * as CAT from '../categories.js';
 import { hbars } from '../charts.js';
 import { closeForm, reopen, removeCredits } from './closing.js';
@@ -646,9 +646,11 @@ function openClosed(row) {
 function openSaving(row) {
   const sv = S.data.savings.find((s) => s.id === row.id);
   const isEpf = sv.type === 'EPF';
-  const list = h('div');
+  const list = h('div'), note = h('p', { class: 'note' });
   const draw = () => {
     const cur = S.data.savings.find((s) => s.id === sv.id);
+    if (!cur) return;
+    note.textContent = `${cur.type} · ${cur.holder} · balance ${money(C.savingPrincipal(cur))}` + (cur.updatedAt ? ` · last updated ${updatedOn(cur.updatedAt)} (${agoText(cur.updatedAt).toLowerCase()})` : '');
     list.replaceChildren(table(
       isEpf ? [
         { label: 'Date', get: (e) => dateStr(e.date) }, { label: 'Kind', get: (e) => e.kind },
@@ -662,9 +664,11 @@ function openSaving(row) {
   const acts = canEdit() ? [
     { label: 'Edit account', onclick: (c) => { c(); savingForm(S.data.savings.find((s) => s.id === sv.id)); } },
     ...(sv.type !== 'EPF' && sv.type !== 'PPF' ? [{ label: 'Close it', onclick: (c) => { c(); closeSaving(S.data.savings.find((s) => s.id === sv.id)); } }] : []),
-    { label: 'Add entry', class: 'primary', onclick: (c) => { c(); entryForm(S.data.savings.find((s) => s.id === sv.id)); } },
+    { label: 'Add entry', class: 'primary', onclick: () => entryForm(S.data.savings.find((s) => s.id === sv.id)) },   // the list stays open and updates when the entry is saved
   ] : [];
-  dialog(sv.name, h('div', null, h('p', { class: 'note' }, `${sv.type} · ${sv.holder} · balance ${money(row.principal)}`), sv.desc ? h('p', null, sv.desc) : null, list), acts);
+  dialog(sv.name, h('div', null, note, sv.desc ? h('p', null, sv.desc) : null, list), acts);
+  // an entry added or edited from this list (or anywhere else) shows up here and in the balance at once, without closing and reopening
+  const off = subscribe(() => { if (!note.isConnected) { off(); return; } draw(); });
 }
 
 // ----- to claim back: money paid for a company or a friend that is still to come back -----
