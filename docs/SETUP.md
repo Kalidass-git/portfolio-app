@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.38.0 – Interest calendar
+
+Insights → Cash calendar now has two views at the top: **Maturities** (as before) and **Interest**. The Interest chart shows the interest still to come from bonds (after TDS, including the last stretch paid on the maturity day), fixed deposits and private lending that pay out monthly, quarterly or yearly, on the date each is due. Pick All or any mix of Bonds / Fixed deposits / Private lending (a mix draws stacked bars), how far ahead to look, and **Day by day, Week by week or Month by month** (day shows up to 3 months, week up to 12). Tap a bar to list the items behind it with their dates and amounts. Deposits and loans whose interest is added to the balance pay nothing until the end, so they are not in this chart.
+
 ## Release 9.37.0 – Savings and EPF detail refreshes when you add or edit an entry
 
 The account window (EPF, PPF, chits, RDs and the like) now updates the moment an entry is saved: the entries list, the balance and a new "last updated" date and age in its header. "Add entry" keeps the window open instead of closing it, so the new entry shows straight away. Before, the list and balance stayed as they were until you closed and reopened it.

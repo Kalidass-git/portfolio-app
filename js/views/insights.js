@@ -13,7 +13,7 @@ import { openInfo } from '../mobilebar.js';
 
 const TABS = [['tax', 'Tax summary'], ['calendar', 'Cash calendar'], ['review', 'Annual review'], ['anomalies', 'Spending insights'], ['ownership', 'Ownership'], ['allocation', 'Allocation goal'], ['certificate', 'Interest certificate']];
 const rerender = () => window.dispatchEvent(new Event('rerender'));
-const st = { who2: '', fy: null, months: 12, year: null, month: null, who: 'all', calKinds: [], calOnly: false };
+const st = { who2: '', fy: null, months: 12, year: null, month: null, who: 'all', calKinds: [], calOnly: false, calView: 'mat', intKinds: [], intGrain: 'month', intMonths: 12 };
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
 const tone = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 const note = (t) => h('p', { class: 'note' }, t);
@@ -203,9 +203,11 @@ function ownersCard(data, people) {
 }
 
 // ---------- 2. Cash calendar ----------
-let calPick = null;
+let calPick = null, intPick = null;
 function calendar(root) {
   const { data, all } = S;
+  root.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Calendar' }, [['mat', 'Maturities'], ['int', 'Interest']].map(([k, l]) => h('button', { class: 'chip' + (st.calView === k ? ' on' : ''), type: 'button', 'aria-pressed': String(st.calView === k), onclick: () => { st.calView = k; calPick = null; intPick = null; rerender(); } }, l))));
+  if (st.calView === 'int') { interestCalendar(root); return; }
   const cal = I.cashCalendar(data, all, st.months);
   const al = I.maturityAlerts(data, all);
   if (al.length) root.append(h('div', { class: 'card alert-card', role: 'alert' }, h('h3', null, `Maturing within a month${al.some((x) => x.overdue) ? ' or already due' : ''}`),
@@ -248,6 +250,56 @@ function calendar(root) {
   draw();
   root.append(section(`Money maturing, next ${st.months} months${picked.length ? ' · ' + picked.map((k) => KL[k]).join(', ') : ''} · ${money(total)}`, box));
   root.append(note('Bonds, FDs, private lending, chits and other savings by the month they mature. Overdue maturities are shown in this month, since the money is yet to be collected.'));
+}
+
+/** The interest calendar: interest still to come from bonds, fixed deposits and private lending that pay out, by day, week or month. Tap a bar for the items. */
+function interestCalendar(root) {
+  const { data, all } = S;
+  const KL = Object.fromEntries(I.INTEREST_KINDS), KC = Object.fromEntries(I.INTEREST_KINDS.map(([k], i) => [k, color(i + 1)]));
+  const picked = st.intKinds.filter((k) => KL[k]);
+  // how far ahead is sensible for each view: a bar for every day of five years would be unreadable
+  const MAXM = { day: 3, week: 12, month: 60 }, grain = st.intGrain, n = Math.min(st.intMonths, MAXM[grain]);
+  const monthOpts = [[1, 'This month'], [3, 'Next 3 months'], [6, 'Next 6 months'], [12, 'Next 12 months'], [24, 'Next 24 months'], [36, 'Next 36 months (3 years)'], [60, 'Next 60 months (5 years)']].filter(([m]) => m <= MAXM[grain]);
+  root.append(h('div', { class: 'filters' },
+    select(monthOpts.map(([m, l]) => ({ value: String(m), label: l })), n, 'Months ahead', (v) => { st.intMonths = Number(v); intPick = null; rerender(); }),
+    select([['day', 'Day by day'], ['week', 'Week by week'], ['month', 'Month by month']].map(([v, l]) => ({ value: v, label: l })), grain, 'Group by', (v) => { st.intGrain = v; intPick = null; rerender(); })));
+  const flip = (k) => { const on = picked.includes(k); st.intKinds = on ? picked.filter((x) => x !== k) : picked.concat([k]); if (st.intKinds.length === I.INTEREST_KINDS.length) st.intKinds = []; intPick = null; rerender(); };
+  root.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Kind of holding' },
+    h('button', { class: 'chip' + (picked.length ? '' : ' on'), type: 'button', 'aria-pressed': String(!picked.length), onclick: () => { st.intKinds = []; intPick = null; rerender(); } }, 'All'),
+    I.INTEREST_KINDS.map(([k, l]) => h('button', { class: 'chip' + (picked.includes(k) ? ' on' : ''), type: 'button', 'aria-pressed': String(picked.includes(k)), onclick: () => flip(k) }, h('i', { class: 'kdot', style: { background: KC[k] } }), l))));
+  const items = I.interestEvents(data, all, n).filter((x) => !picked.length || picked.includes(x.kind));
+  const total = items.reduce((a, x) => a + x.amount, 0);
+  const groups = I.bucketByPeriod(items, grain);
+  if (intPick && !groups.some((g) => g.key === intPick)) intPick = null;
+  const label = (g) => {
+    const d = (iso) => `${Number(iso.slice(8, 10))} ${monthLabel(iso.slice(0, 7)).slice(0, 3)}`;
+    if (grain === 'month') return { label: monthLabel(g.key).slice(0, 3), sub: "'" + g.key.slice(2, 4), title: monthLabel(g.key, true) };
+    if (grain === 'day') return { label: String(Number(g.key.slice(8, 10))), sub: monthLabel(g.key.slice(0, 7)).slice(0, 3), title: dateStr(g.key) };
+    return { label: String(Number(g.key.slice(8, 10))), sub: monthLabel(g.key.slice(0, 7)).slice(0, 3), title: `Week of ${d(g.from)} to ${d(g.to)} ${g.to.slice(0, 4)}` };
+  };
+  const present = I.INTEREST_KINDS.filter(([k]) => items.some((x) => x.kind === k));
+  const box = h('div');
+  const draw = () => {
+    const chart = !groups.length ? h('p', { class: 'empty' }, 'No interest is due in this period.') : stackedBars({ names: ['Interest'], colors: [2], partColors: KC, fmt: compact, height: 260,
+      groups: groups.map((g) => ({ ...label(g), bars: [I.INTEREST_KINDS.map(([k]) => ({ name: k, value: g.items.filter((x) => x.kind === k).reduce((a, x) => a + x.amount, 0) })).filter((x) => x.value > 0)] })),
+      selected: intPick ? { g: groups.findIndex((g) => g.key === intPick), s: 0 } : null,
+      onSelect: (i) => { intPick = intPick === groups[i].key ? null : groups[i].key; draw(); } });
+    const key = h('div', { class: 'legend-row', style: { display: 'flex', gap: '14px', flexWrap: 'wrap', margin: '6px 0' } }, present.map(([k, l]) => h('span', null, h('i', { style: { display: 'inline-block', width: '10px', height: '10px', borderRadius: '2px', marginRight: '5px', background: KC[k] } }), l)));
+    let detail;
+    if (intPick) {
+      const g = groups.find((x) => x.key === intPick);
+      detail = h('div', { class: 'card inner', style: { marginTop: '10px' } }, h('h4', { style: { margin: '0 0 6px' } }, `Interest ${grain === 'day' ? 'on' : grain === 'week' ? 'in the' : 'in'} ${label(g).title} · ${money(g.items.reduce((a, x) => a + x.amount, 0))}`),
+        table([
+          { label: 'Date', get: (x) => dateStr(x.date) }, { label: 'What', host: true, render: (x) => h('span', null, h('i', { class: 'kdot', style: { background: KC[x.kind] } }), x.title) },
+          { label: 'Kind', mob: 'hide', get: (x) => KL[x.kind] }, { label: 'Amount', cls: 'r', get: (x) => money(x.amount) },
+        ], g.items, { footer: { label: 'Total' }, m: { key: 'cal-int', head: 'What', sub: ['Date', 'Kind'], views: [['Amount']] } }));
+    } else detail = h('p', { class: 'note' }, `Tap a bar to see the interest in that ${grain}.`);
+    box.replaceChildren(chart, key, detail);
+  };
+  draw();
+  const cap = st.intMonths > n ? ` (${grain === 'day' ? 'day by day' : 'week by week'} shows at most ${MAXM[grain]} months)` : '';
+  root.append(section(`Interest coming, ${n === 1 ? 'this month' : 'next ' + n + ' months'}${picked.length ? ' · ' + picked.map((k) => KL[k]).join(', ') : ''} · ${money(total)}`, box));
+  root.append(note('Interest still to be paid out by bonds (after TDS), fixed deposits and private lending that pay out every month, quarter or year, on the date it is due.' + cap + ' Deposits and loans where the interest is added to the balance pay nothing until they end, so they are not shown.'));
 }
 
 // ---------- 3. Annual review ----------
