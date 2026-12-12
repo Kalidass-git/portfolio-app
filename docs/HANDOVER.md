@@ -48,6 +48,10 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.37.0
+
+- cash.js `openSaving` redraws its note (balance from `C.savingPrincipal`, last updated) and entries table on every store change (`subscribe`, unsubscribes once the dialog is gone). Any dialog that shows live data and lets you open a form over it should do the same instead of capturing the row at open time.
+
 ## State after 9.36.0
 
 - store.js `mutate` stamps `updatedAt` (ISO time) on every record of `STAMPED` (bonds, fds, lending, receivables, savings) that is new or differs from before (the stamp itself is ignored in the comparison). `merge.js` already takes the later `updatedAt` at any depth. ui.js `updatedCol()` / `updView` / `agoText` show it; add `updatedCol()` to any new table of those lists. Gold chits and schemes are not stamped yet. tests/updated.test.mjs.
