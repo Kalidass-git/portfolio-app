@@ -10,7 +10,7 @@ import { tradeForm, actionForm, ACTION_LABEL, describeAction, ensureTrades, open
 
 const BACKUP = 'pt.importBackup';
 const rerender = () => window.dispatchEvent(new Event('rerender'));
-let mode = 'replace', tradeFilter = '', tradeLimit = 30;
+let mode = 'add', tradeFilter = '', tradeLimit = 30;
 
 const readBackup = () => { try { return JSON.parse(localStorage.getItem(BACKUP)); } catch { return null; } };
 function saveBackup(d) {

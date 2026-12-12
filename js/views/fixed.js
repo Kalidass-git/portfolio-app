@@ -1,7 +1,7 @@
 import { S, mutate, nextId } from '../store.js';
 import * as C from '../calc.js';
 import { donut, legend, hbars, hstack } from '../charts.js';
-import { h, money, setOptions, dateStr, pct, section, table, btn, formDialog, canEdit, toast, stat, segTabs, subTab, dialog, confirmDialog, posNeg, datalistId, compact } from '../ui.js';
+import { h, money, setOptions, dateStr, pct, section, table, btn, formDialog, canEdit, toast, stat, segTabs, subTab, dialog, confirmDialog, posNeg, datalistId, compact, updatedCol, updView } from '../ui.js';
 import { closeForm, reopen, creditBank, bankOptions, removeCredits } from './closing.js';
 import { sortFilterBar } from '../mobilebar.js';
 import * as I from '../insights.js';
@@ -241,6 +241,7 @@ export function render() {
       { label: 'Schedule', cls: 'r', mob: 'hide', render: (b) => h('span', { onclick: (e) => e.stopPropagation() }, btn('Schedule', () => scheduleDialog(b))) },
       { label: 'Next due', key: true, cls: 'r', render: (b) => { const d = C.bondNextDue(b, S.all.asOf); return d ? h('span', { class: 'due-next' }, shortD(d)) : h('span', { class: 'muted' }, '–'); } },
       { label: 'Net per month', key: true, cls: 'r', render: (b) => h('span', null, h('b', null, money(b.monthNet)), h('small', { style: { display: 'block' } }, green('received ' + money(bondReceived(b))))), total: (rs) => h('span', null, h('b', null, money(rs.reduce((a, b) => a + b.monthNet, 0))), h('small', { style: { display: 'block' } }, green('received ' + money(rs.reduce((a, b) => a + bondReceived(b), 0))))) },
+      updatedCol(),
     ], fb.rows, { footer: { label: 'Total' }, mobile: {
       key: 'bonds', head: 'Bond',
       first: (b) => ({ title: b.name, sub: [b.holder, b.platform, SECURITY[b.security]].filter(Boolean).join(' · ') }),
@@ -248,6 +249,7 @@ export function render() {
         { label: 'Invested · Net / month', main: (b) => money(b.principal), sub: (b) => 'net ' + money(b.monthNet), total: (rs) => ({ main: money(rs.reduce((a, b) => a + b.principal, 0)), sub: 'net ' + money(rs.reduce((a, b) => a + b.monthNet, 0)) }) },
         { label: 'Rate · Next due', main: (b) => pct(b.rate, 2), sub: (b) => { const d = C.bondNextDue(b, S.all.asOf); return String(b.credit || 'Monthly').toLowerCase() + (d ? ' · due ' + shortD(d) : ''); } },
         { label: 'Received · Matures', main: (b) => green(money(bondReceived(b))), sub: (b) => (b.maturityDate ? 'matures ' + dateStr(b.maturityDate) : null), total: (rs) => ({ main: green(money(rs.reduce((a, b) => a + bondReceived(b), 0))) }) },
+        updView,
       ] }, onRow: canEdit() ? (b) => bondForm(data.bonds.find((x) => x.id === b.id)) : null })),
     canEdit() ? [btn('Add bond', () => bondForm(), 'primary')] : null)));
   if (tab === 'bonds' && (all.bonds.length || (all.closed && all.closed.bonds && all.closed.bonds.length))) root.append(holderPie(all, data));
@@ -259,6 +261,7 @@ export function render() {
     { label: 'Interest so far', key: true, cls: 'r', render: (x) => (x.principal > 0 ? green(money(interestSoFar(x, all.asOf)) + (x.interestType === 'Payout' ? ' paid out' : '')) : '–'), total: (rs) => money(sumInterest(rs, all.asOf)) },
     { label: 'Per day', cls: 'r', get: (x) => money(x.daily) },
     { label: 'Matures', mob: 'under', mlabel: 'matures ', get: (x) => dateStr(x.maturityDate) },
+    updatedCol(),
   ];
   // fixed deposits also show what they pay at maturity
   const fdCols = depCols.flatMap((c) => (c.label === 'Matures' ? [{ label: 'At maturity', key: true, cls: 'r', mob: 'hide', render: (x) => (x.principal > 0 ? h('span', null, money(maturityAmount(x)), x.interestType === 'Payout' ? h('small', { style: { display: 'block' }, class: 'muted' }, 'interest paid out') : '') : '–'), total: (rs) => money(rs.reduce((a, x) => a + maturityAmount(x), 0)) }, c] : [c]));
@@ -270,6 +273,7 @@ export function render() {
       { label: 'Amount · Rate', main: (x) => money(x.principal), sub: (x) => pct(x.rate, 2) },
       { label: 'Interest · Per day', main: (x) => (x.principal > 0 ? green(money(interestSoFar(x, all.asOf))) : '–'), sub: (x) => (x.principal > 0 ? money(x.daily) + ' a day' + (x.interestType === 'Payout' ? ' · paid out' : '') : null) },
       { label: 'Matures', main: (x) => dateStr(x.maturityDate), sub: (x) => (key === 'fds' && x.principal > 0 ? money(maturityAmount(x)) + ' at maturity' + (x.interestType === 'Payout' ? ' (interest paid out)' : '') : null) },
+      updView,
     ],
   });
   if (tab === 'fds') root.append(section('Fixed deposits', h('div', null, fb.bar, table(fdCols, fb.rows, { mobile: depMobile('fds', 'Bank', (x) => x.issuer), footer: { label: 'Total', phone: false }, onRow: canEdit() ? (x) => depositForm('fd', data.fds.find((y) => y.id === x.id)) : null })),
@@ -303,6 +307,7 @@ export function render() {
       { label: 'Total received', key: true, cls: 'r', render: (r) => green(money(r.total || 0)) },
       { label: 'Last received', mob: 'under', mlabel: 'last ', get: (r) => dateStr(r.lastReceived) },
       { label: 'This month', render: (r) => (r.active === false ? h('span', { class: 'tag' }, 'Closed') : h('span', { class: r.received ? 'tag good' : r.overdue ? 'tag bad' : r.dueToday ? 'tag warn' : 'tag' }, r.received ? 'Received' : r.overdue ? 'Overdue' : r.dueToday ? 'Due today' : r.notStarted ? 'Starts ' + dateStr(r.startDate) : 'Due ' + dateStr(r.due))) },
+      updatedCol(),
       { label: '', render: (r) => recvBtn(r) || '' },
     ], rc, { mobile: {
       key: 'recv', head: 'From', midHead: 'This month',
@@ -312,6 +317,7 @@ export function render() {
       views: [
         { label: 'Expected · With them', main: (r) => money(r.expected), sub: (r) => 'with them ' + money(r.balanceDue) },
         { label: 'Received · Last', main: (r) => green(money(r.total || 0)), sub: (r) => (r.lastReceived ? 'last ' + dateStr(r.lastReceived) : null) },
+        updView,
       ] }, rowClass: (r) => (r.overdue ? 'row-bad' : !r.received && !r.notStarted && C.monthKey(r.due) <= C.monthKey(all.asOf) ? 'row-warn' : ''), onRow: canEdit() ? (r) => receivableForm(data.receivables.find((x) => x.id === r.id)) : null })),
     canEdit() ? [btn('Add', () => receivableForm())] : null));
   root.append(h('div', { class: 'phone-only' }, section('Received so far, by person', personList())));

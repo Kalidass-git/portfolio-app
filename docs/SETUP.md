@@ -150,6 +150,11 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.36.0 – "Last updated" on fixed income, savings and chits; Groww import defaults to new purchases only
+
+- Bonds, FDs, private lending, money to receive, savings and chits now keep a **last updated** time on every record. It is set whenever you add or change the record, including adding a payment to a chit. Each of those tables has an **Updated** column (date, and how long ago), and on the phone an "Updated" view in the column chip. Records you have not touched since this version show a dash until their next change.
+- Stocks and funds, Import from Groww: the default is now "Only new purchases (adds)". Choose "Full history (replaces all)" only for a complete history.
+
 ## Release 9.35.0 – Claims & dues: money you owe, next to money to claim back
 
 The Cash tab "To claim back" is now **Claims & dues**. Besides money others owe you, you can add **money you owe**: tap "Add money I owe", say who, how much and what for. If the money came into a bank account, choose it and the account gets a credit (kept out of income); if it was cash, or somebody paid for you, choose "not in my bank". Tap "Money paid back" under a person to pay it off, oldest first, in part or in full, from a bank account (a debit kept out of spending) or in cash. Tap a payment under "Paid back by you" to undo it; tap an amount to change or delete it. Totals show what you are yet to receive, what you owe and the net. Home's claims card shows both sides and the net. Neither side counts as spending, income or in budgets, and neither is in net worth yet.
