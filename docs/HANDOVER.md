@@ -48,6 +48,9 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
 
+## State after 9.39.0
+Claims & dues tab redesigned (`claimsTab` in js/views/cash.js, `.cd-*` css). `settledClaims`/`purgeSettledClaims` (js/claims.js) and `settledOwes`/`purgeSettledOwes` (js/owes.js) back the history view and purge; purge never deletes bank entries. Test: tests/purge.test.mjs.
+
 ## State after 9.38.0
 
 - insights.js `interestEvents(data, all, nMonths)` (bond payments via `bondPayments`, FD and lending payouts by `payoutStep` from the start date up to the end date; compounding ones excluded) and `bucketByPeriod(items, 'day'|'week'|'month')` (weeks Monday to Sunday). Views: `interestCalendar` in views/insights.js, toggled by `st.calView`. tests/intcal.test.mjs. FD and lending payouts are gross (no TDS), as in the older monthly cash calendar.

@@ -111,3 +111,28 @@ export function cancelClaim(d, id) {
 
 /** True when some repayment already points at this claim. */
 export const hasRepayments = (data, id) => (data.ledger || []).some((e) => (e.claimFor || []).some((a) => a.id === id));
+
+/** Claims that are fully paid back, with the day the last money came back: [{ ...claim row, settledOn }]. */
+export function settledClaims(data) {
+  const last = new Map();
+  for (const e of data.ledger || []) for (const a of e.claimFor || []) if (!last.has(a.id) || e.date > last.get(a.id)) last.set(a.id, e.date);
+  return claimRows(data).filter((r) => r.pending <= 0.004 && last.has(r.id)).map((r) => ({ ...r, settledOn: last.get(r.id) }));
+}
+
+/**
+ * Clear fully paid claims whose last repayment is before `before` (every settled claim when null) from the tracker.
+ * The bank entries stay exactly where they are, in the "Claim back" category (not spending, not income); only the claim tracking is removed.
+ * Returns the number of claims cleared.
+ */
+export function purgeSettledClaims(d, before = null) {
+  const gone = new Set(settledClaims(d).filter((r) => !before || r.settledOn < before).map((r) => r.id));
+  if (!gone.size) return 0;
+  for (const e of d.ledger) if (gone.has(e.id)) delete e.claim;
+  const live = new Set(d.ledger.filter((e) => e.claim && e.debit > 0).map((e) => e.id));
+  for (const e of d.ledger) {
+    if (!e.claimFor) continue;
+    e.claimFor = e.claimFor.filter((a) => live.has(a.id));
+    if (!e.claimFor.length) { delete e.claimFor; delete e.claimPrev; }
+  }
+  return gone.size;
+}

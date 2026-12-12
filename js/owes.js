@@ -112,3 +112,22 @@ export function undoPayment(d, payId) {
   for (const o of d.owed || []) { const keep = []; for (const p of o.paid || []) { if (p.id === payId) debitId = p.debitId || debitId; else keep.push(p); } o.paid = keep; }
   if (debitId) d.ledger = d.ledger.filter((e) => e.id !== debitId);
 }
+
+/** Records fully paid back, with the day of the last payment: [{ ...row, settledOn }]. */
+export function settledOwes(data) {
+  return oweRows(data).filter((r) => r.pending <= 0.004 && r.payments.length).map((r) => ({ ...r, settledOn: r.payments.reduce((a, p) => (p.date > a ? p.date : a), '') }));
+}
+
+/**
+ * Clear fully paid records whose last payment is before `before` (every settled record when null) from the tracker.
+ * Their bank entries stay in the "Owed back" category (not income, not spending); they just stop being managed here. Returns the number cleared.
+ */
+export function purgeSettledOwes(d, before = null) {
+  const gone = settledOwes(d).filter((r) => !before || r.settledOn < before);
+  if (!gone.length) return 0;
+  const ids = new Set(gone.map((r) => r.id)), ledgerIds = new Set();
+  for (const o of d.owed) if (ids.has(o.id)) { if (o.creditId) ledgerIds.add(o.creditId); for (const p of o.paid || []) if (p.debitId) ledgerIds.add(p.debitId); }
+  d.owed = d.owed.filter((o) => !ids.has(o.id));
+  for (const e of d.ledger) if (ledgerIds.has(e.id)) { delete e.oweId; delete e.owePay; }
+  return gone.length;
+}
