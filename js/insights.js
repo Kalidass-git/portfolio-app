@@ -247,6 +247,51 @@ export function cashCalendar(data, all, nMonths) {
   return { months: rows, totalIn: sum(rows, (r) => r.inflow), totalOut: sum(rows, (r) => r.outflow), maturing: sum(rows, (r) => r.maturing) };
 }
 
+export const INTEREST_KINDS = [['Bond interest', 'Bonds'], ['FD interest', 'Fixed deposits'], ['Lending interest', 'Private lending']];
+/**
+ * Every interest payment still to come from bonds, fixed deposits and private lending that pay out (monthly, quarterly or yearly), from today to the end of the
+ * `nMonths`-th month, each with its date: [{ date, title, amount, kind, item }], soonest first.
+ *  - Bonds: the payments of `bondPayments` (net of TDS), including the last stretch paid on the maturity day.
+ *  - Fixed deposits and lending that pay out: one payment each month, quarter or year after the start, up to the end date. Deposits and loans where the
+ *    interest is added to the balance pay nothing until the end, so they are not here.
+ */
+export function interestEvents(data, all, nMonths) {
+  const cur = C.monthKey(all.asOf), from = all.asOf;
+  const last = C.addMonths(cur + '-01', nMonths - 1).slice(0, 7);
+  const to = last + '-31';
+  const tds = data.settings && data.settings.tdsRate != null ? data.settings.tdsRate : 0.1;
+  const out = [];
+  for (const b of all.bonds) for (let m = cur; m <= last; m = C.addMonths(m + '-01', 1).slice(0, 7)) {
+    for (const p of C.bondPayments(b, m, tds)) if (p.due >= from && p.due <= to && p.net > 0.5) out.push({ date: p.due, title: b.name + (p.stub ? ' · last interest' : ''), amount: p.net, kind: 'Bond interest', item: b.name });
+  }
+  const payouts = (list, kind) => {
+    for (const x of list) {
+      if (x.interestType !== 'Payout' || !(x.principal > 0) || !x.depositDate) continue;
+      const step = C.payoutStep(x), end = x.closed ? x.closed.date : x.maturityDate, each = x.payoutAmount > 0 ? x.payoutAmount : C.payoutMonthly(x) * step;
+      for (let n = 1; n < 1200; n++) {
+        const d = C.addMonths(x.depositDate, step * n);
+        if (d > to || (end && d > end)) break;
+        if (d >= from && each > 0.5) out.push({ date: d, title: x.name, amount: each, kind, item: x.name });
+      }
+    }
+  };
+  payouts(all.fds, 'FD interest'); payouts(all.lending, 'Lending interest');
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.title.localeCompare(b.title)));
+}
+
+/** Group dated items by day, week (Monday to Sunday) or month: [{ key, from, to, items }] in date order. */
+export function bucketByPeriod(items, grain) {
+  const by = new Map();
+  const keyOf = (d) => {
+    if (grain === 'day') return [d, d, d];
+    if (grain === 'month') { const m = d.slice(0, 7); return [m, m + '-01', m + '-31']; }
+    const dow = (new Date(C.toMs(d)).getUTCDay() + 6) % 7, mon = new Date(C.toMs(d) - dow * DAY).toISOString().slice(0, 10);
+    return [mon, mon, new Date(C.toMs(mon) + 6 * DAY).toISOString().slice(0, 10)];
+  };
+  for (const it of items) { const [key, from, to] = keyOf(it.date); const g = by.get(key) || { key, from, to, items: [] }; g.items.push(it); by.set(key, g); }
+  return [...by.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+
 /** Everything that matures within `days` days (or is already past its date and still open), soonest first. */
 export function maturityAlerts(data, all, days = 31) {
   const lim = new Date(C.toMs(all.asOf) + days * DAY).toISOString().slice(0, 10);
