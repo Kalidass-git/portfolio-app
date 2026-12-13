@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.40.0 – Settings in subtabs
+Settings is split into four tabs: Sync (Google Drive and the family link), Data (backup file, restore points, storage, erase from this device), App & prices (gold rate, text size, theme, live prices, phone options and reminders) and About. Rows are compact, the storage table is now a short list with the biggest parts folded away, and restore points show as one row each with their buttons, so nothing overlaps on a phone.
+
 ## Release 9.39.0 – Claims & dues redesign
 Compact layout: one summary strip, Open / History chips, All / To receive / I owe filter, one row per person that expands to its items. Open view is the default. History lists payments received and paid back, filtered by period (3, 6, 12 months, all). Records are kept until you clear them: "Clear settled history" removes only the tracking of fully paid claims and owed money older than the chosen period; bank transactions are never deleted.
 

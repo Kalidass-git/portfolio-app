@@ -30,15 +30,15 @@ export function section_() {
     ];
     const total = rows.slice(1).reduce((t, r) => t + r[1], 0) + 0;
     const kids = [
-      h('div', { class: 'stats' },
+      h('div', { class: 'stats set-stats' },
         h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Used by this app here'), h('strong', { class: 'stat-value' }, kb(total)), h('span', { class: 'stat-sub' }, 'about, counted from the items below')),
         h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Data file'), h('strong', { class: 'stat-value' }, kb(dataB)), h('span', { class: 'stat-sub' }, 'what is uploaded to Drive')),
         est && est.quota ? h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Browser total / allowed'), h('strong', { class: 'stat-value' }, kb(est.usage || 0)), h('span', { class: 'stat-sub' }, 'of ' + kb(est.quota) + ' this browser allows')) : null),
-      table([{ label: 'What', get: (r) => r[0] }, { label: 'Size', cls: 'r', get: (r) => kb(r[1]) }, { label: 'Note', get: (r) => r[2] }], rows.concat([['Total counted', total, '']])),
-      h('p', { class: 'mini-title' }, 'Biggest parts of your data'),
-      table([{ label: 'Part', get: (r) => r[0] }, { label: 'Size', cls: 'r', get: (r) => kb(r[1]) }, { label: 'Share', cls: 'r', get: (r) => (dataB ? Math.round((r[1] / dataB) * 100) + '%' : '') }], parts),
+      h('div', { class: 'set-rows' }, rows.concat([['Total counted', total, '']]).map((r) => h('div', { class: 'set-row' + (r[0] === 'Total counted' ? ' tot' : '') }, h('div', { class: 'set-l' }, r[0], r[2] ? h('small', null, r[2]) : null), h('div', { class: 'set-c r' }, kb(r[1]))))),
+      h('details', { class: 'set-more' }, h('summary', null, 'Biggest parts of your data'),
+        h('div', { class: 'set-rows' }, parts.map((r) => h('div', { class: 'set-row' }, h('div', { class: 'set-l' }, r[0]), h('div', { class: 'set-c r' }, kb(r[1]) + (dataB ? ' · ' + Math.round((r[1] / dataB) * 100) + '%' : '')))))),
       archB > 10 ? h('p', { class: 'note' }, 'Archived entries take ' + kb(archB) + ' of your data. Download the archive and delete it on the Expenses → Archive page to free this space.') : null,
-      h('p', { class: 'note' }, 'Google Drive holds the data file plus up to 30 daily backups, so about 30 times the data file size. The app’s own browser storage is limited (usually 5 MB for the live data and its synced copy), which is another reason to archive old expenses every year or two.'),
+      h('p', { class: 'note' }, 'Drive keeps the data file plus up to 30 daily backups. The app’s own browser storage is limited (usually 5 MB), so archive old expenses every year or two.'),
     ];
     if (canEdit() && ptsAuto.length) kids.push(h('div', { class: 'btn-row' }, btn('Delete automatic restore points', async () => { if (await confirmDialog(`Delete ${ptsAuto.length} automatic restore points (${kb(sum(ptsAuto))})? The ones you made yourself stay.`, 'Delete')) { for (const p of ptsAuto) await B.deletePoint(p.id); toast('Deleted'); refresh(); } }, 'danger')));
     box.replaceChildren(...kids.filter(Boolean));
