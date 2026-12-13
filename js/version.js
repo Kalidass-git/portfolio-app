@@ -1,3 +1,3 @@
 // Shown in the side menu and in Settings. Raise it with every release.
-export const VERSION = '9.40.0';
+export const VERSION = '9.41.0';
 export const RELEASED = '14 Dec 2026';
