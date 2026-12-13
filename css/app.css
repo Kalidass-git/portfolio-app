@@ -2296,7 +2296,29 @@ details.cd-p > summary::-webkit-details-marker { display: none; }
 .set-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 .set-stats .stat { padding: 8px 9px; min-width: 0; } .set-stats .stat-label { font-size: .7rem; } .set-stats .stat-value { font-size: 1rem; } .set-stats .stat-sub { display: none; }
 .set-more { margin-top: 4px; } .set-more > summary { cursor: pointer; padding: 8px 0; font-size: .88rem; font-weight: 600; color: var(--muted); }
-@media (min-width: 900px) { .set-page { max-width: 760px; } }
+@media (min-width: 900px) { .set-page { max-width: 1040px; } }
 .stats.set-stats { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stats.set-stats .stat { flex: none; width: auto; min-width: 0; }
 .stats.set-stats > .stat:last-child:nth-child(odd) { grid-column: auto; }
+
+/* Restore points (9.41.0): one aligned row each on desktop, a compact two-line card on phones */
+.rp-tbl { display: grid; margin-top: 4px; }
+.rp-r { display: grid; grid-template-columns: minmax(140px, 1fr) 135px 92px 62px 64px 236px; gap: 4px 14px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line-2); font-size: .92rem; }
+.rp-head { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-top: 0; padding-top: 2px; padding-bottom: 6px; }
+.rp-r .r { text-align: right; font-variant-numeric: tabular-nums; }
+.rp-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-when { color: var(--muted); white-space: nowrap; }
+.rp-r > span { min-width: 0; }
+.rp-tag { font-style: normal; font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: var(--line-2); color: var(--muted); white-space: nowrap; }
+.rp-tag.manual { background: var(--brand-soft); color: var(--brand); }
+.rp-meta { display: none; }
+.rp-act { display: flex; gap: 6px; justify-content: flex-end; }
+.rp-act button { padding: 4px 12px; min-height: 30px; }
+@media (max-width: 1180px) {
+  .rp-head { display: none; }
+  .rp-r { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n k" "w w" "a a"; padding: 10px 2px; }
+  .rp-name { grid-area: n; } .rp-kind { grid-area: k; justify-self: end; }
+  .rp-when, .rp-size, .rp-n { display: none; }
+  .rp-meta { display: block; grid-area: w; font-size: .8rem; color: var(--muted); }
+  .rp-act { grid-area: a; justify-content: flex-start; }
+}

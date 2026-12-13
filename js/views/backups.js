@@ -38,12 +38,19 @@ export function section_() {
       btn('Create restore point', () => formDialog({ title: 'New restore point', saveLabel: 'Create', value: { name: 'Before ' + new Date().toISOString().slice(0, 10) }, fields: [{ key: 'name', label: 'Name', hint: 'Say what it is for, so you can pick the right one later.' }],
         onSave: async (v) => { try { await B.createPoint(S.data, v.name); toast('Restore point created'); refresh(); } catch (e) { toast(e.message, 'bad'); } } }), 'primary'),
       list.length > 3 ? btn('Delete all but newest 3', async () => { if (await confirmDialog('Delete ' + (list.length - 3) + ' older restore points?', 'Delete')) { const n = await B.pruneKeep(3); toast(n + ' deleted'); refresh(); } }, 'danger') : null));
-    kids.push(list.length ? h('div', { class: 'set-rows' }, list.map((r) => h('div', { class: 'set-row rp' },
-      h('div', { class: 'set-l' }, r.name, h('small', null, `${when(r.createdAt)} · ${KIND[r.kind] || r.kind} · ${kb(r.size)} · ${r.counts.ledger} entries`)),
-      h('div', { class: 'set-c btn-row' },
-        h('button', { class: 'small', onclick: async (e) => { e.stopPropagation(); if (!await confirmDialog(`Go back to "${r.name}" (${when(r.createdAt)})? Your current data is saved as a new restore point first.`, 'Restore')) return; const p = await B.getPoint(r.id); if (!p) return toast('That restore point could not be read.', 'bad'); await doRestore(p.data); refresh(); } }, 'Restore'),
-        h('button', { class: 'small', onclick: async (e) => { e.stopPropagation(); const p = await B.getPoint(r.id); download(`portfolio-restore-${r.createdAt.slice(0, 10)}.json`, JSON.stringify(p.data, null, 1)); } }, 'Download'),
-        h('button', { class: 'small danger', onclick: async (e) => { e.stopPropagation(); if (await confirmDialog(`Delete "${r.name}"? This cannot be undone.`, 'Delete')) { await B.deletePoint(r.id); toast('Deleted'); refresh(); } } }, 'Delete'))))) : h('p', { class: 'empty' }, 'No restore points yet.'));
+    kids.push(list.length ? h('div', { class: 'rp-tbl' },
+      h('div', { class: 'rp-r rp-head' }, ['Name', 'Made', 'Type', 'Size', 'Entries', ''].map((x, i) => h('span', { class: i === 3 || i === 4 ? 'r' : '' }, x))),
+      list.map((r) => h('div', { class: 'rp-r' },
+        h('span', { class: 'rp-name' }, r.name),
+        h('span', { class: 'rp-when' }, when(r.createdAt)),
+        h('span', { class: 'rp-kind' }, h('i', { class: 'rp-tag ' + r.kind }, KIND[r.kind] || r.kind)),
+        h('span', { class: 'rp-size r' }, kb(r.size)),
+        h('span', { class: 'rp-n r' }, String(r.counts.ledger)),
+        h('span', { class: 'rp-meta' }, `${when(r.createdAt)} · ${kb(r.size)} · ${r.counts.ledger} ${r.counts.ledger === 1 ? 'entry' : 'entries'}`),
+        h('span', { class: 'rp-act' },
+          h('button', { class: 'small', onclick: async (e) => { e.stopPropagation(); if (!await confirmDialog(`Go back to "${r.name}" (${when(r.createdAt)})? Your current data is saved as a new restore point first.`, 'Restore')) return; const p = await B.getPoint(r.id); if (!p) return toast('That restore point could not be read.', 'bad'); await doRestore(p.data); refresh(); } }, 'Restore'),
+          h('button', { class: 'small', onclick: async (e) => { e.stopPropagation(); const p = await B.getPoint(r.id); download(`portfolio-restore-${r.createdAt.slice(0, 10)}.json`, JSON.stringify(p.data, null, 1)); } }, 'Download'),
+          h('button', { class: 'small danger', onclick: async (e) => { e.stopPropagation(); if (await confirmDialog(`Delete "${r.name}"? This cannot be undone.`, 'Delete')) { await B.deletePoint(r.id); toast('Deleted'); refresh(); } } }, 'Delete'))))) : h('p', { class: 'empty' }, 'No restore points yet.'));
     box.replaceChildren(...kids);
   };
   refresh();

@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.41.0 – Restore points layout
+Restore points are an aligned table on wide screens (name, made, type, size, entries and the Restore, Download and Delete buttons on one line, using the full width) and a compact two-line card on phones and narrow windows. The Settings page is also a little wider on desktop.
+
 ## Release 9.40.0 – Settings in subtabs
 Settings is split into four tabs: Sync (Google Drive and the family link), Data (backup file, restore points, storage, erase from this device), App & prices (gold rate, text size, theme, live prices, phone options and reminders) and About. Rows are compact, the storage table is now a short list with the biggest parts folded away, and restore points show as one row each with their buttons, so nothing overlaps on a phone.
 
