@@ -747,38 +747,82 @@ function payOweForm(person) {
   });
 }
 
+// ----- claims & dues: one compact list of what is open, a history that can be cleared -----
+const cd = { view: 'open', dir: 'all', period: '6' };
+const cdChips = (opts, cur, on) => h('div', { class: 'chips', role: 'group' }, opts.map(([k, l]) => h('button', { class: 'chip' + (cur === k ? ' on' : ''), type: 'button', 'aria-pressed': String(cur === k), onclick: () => on(k) }, l)));
+const cutoffFor = (months) => (months === 'all' ? null : C.addMonths(C.todayISO(), -Number(months)));
+/** Clear fully paid items from the tracker. The bank entries are never touched. */
+function purgeForm() {
+  const { data } = S, sc = CL.settledClaims(data), so = OW.settledOwes(data);
+  if (!sc.length && !so.length) { toast('Nothing settled to clear yet.', 'bad'); return; }
+  const count = (m) => { const cut = cutoffFor(m); return sc.filter((r) => !cut || r.settledOn < cut).length + so.filter((r) => !cut || r.settledOn < cut).length; };
+  formDialog({
+    title: 'Clear settled history', saveLabel: 'Clear', sub: 'Only fully paid items are cleared. Your bank entries stay exactly as they are (not counted as spending or income); they are just no longer tracked here.',
+    value: { older: '12' },
+    fields: [{ key: 'older', label: 'Clear items settled', type: 'select', options: [['3', 'More than 3 months ago'], ['6', 'More than 6 months ago'], ['12', 'More than a year ago'], ['all', 'All settled items']].map(([v, l]) => ({ value: v, label: `${l} (${count(v)})` })) }],
+    onSave: (v) => {
+      let n = 0; const cut = cutoffFor(v.older);
+      mutate((d) => { n = CL.purgeSettledClaims(d, cut) + OW.purgeSettledOwes(d, cut); });
+      toast(n ? `Cleared ${n} settled ${n === 1 ? 'item' : 'items'}` : 'Nothing to clear for that period');
+    },
+  });
+}
 export function claimsTab() {
-  const { data } = S, sum = CL.claimSummary(data), paid = CL.repayments(data), owe = OW.oweSummary(data), mine = OW.payments(data);
-  const wrap = h('div');
-  const none = !sum.people.length && !paid.length && !owe.people.length && !mine.length;
-  const adds = canEdit() ? h('div', { class: 'btn-row', style: { margin: '14px 0' } }, btn('Add money I owe', () => oweForm(), 'primary'), btn('Add transaction to claim back', () => txnForm())) : null;
+  const { data } = S, sum = CL.claimSummary(data), owe = OW.oweSummary(data), paid = CL.repayments(data), mine = OW.payments(data);
+  const wrap = h('div', { class: 'cd' });
+  const settledN = CL.settledClaims(data).length + OW.settledOwes(data).length;
+  const none = !sum.people.length && !owe.people.length && !paid.length && !mine.length && !settledN;
+  const bar = h('div', { class: 'cd-bar' },
+    cdChips([['open', 'Open'], ['history', 'History']], cd.view, (k) => { cd.view = k; rerender(); }),
+    cdChips([['all', 'All'], ['in', 'To receive'], ['out', 'I owe']], cd.dir, (k) => { cd.dir = k; rerender(); }),
+    canEdit() ? h('span', { class: 'cd-grow' }) : null,
+    canEdit() ? btn('+ Money I owe', () => oweForm(), 'primary small') : null,
+    canEdit() ? btn('+ Claim from a transaction', () => txnForm(), 'small') : null);
   if (none) {
-    wrap.append(h('div', { class: 'card' }, h('p', { class: 'empty' }, 'Nothing to claim back or to pay back yet. When you pay something that a company or a friend will repay, add the transaction and fill “Claim back from”. When you owe somebody, add it here. Neither is counted as spending or income.'), adds));
+    wrap.append(bar, h('div', { class: 'card' }, h('p', { class: 'empty' }, 'Nothing to claim back or to pay back yet. When you pay something that a company or a friend will repay, add the transaction and fill “Claim back from”. When you owe somebody, add it here. Neither is counted as spending or income.')));
     return wrap;
   }
-  const oldest = sum.people.length ? sum.people.map((p) => p.oldest).sort()[0] : null, net = sum.total - owe.total;
-  wrap.append(h('div', { class: 'stats' },
-    stat('Yet to receive', money(sum.total), sum.people.length ? `from ${sum.people.length} ${sum.people.length === 1 ? 'person or company' : 'people and companies'}` : 'everything is paid back'),
-    stat('You owe', money(owe.total), owe.people.length ? `to ${owe.people.length} ${owe.people.length === 1 ? 'person' : 'people'}` : 'nothing pending'),
-    sum.people.length && owe.people.length ? stat('Net', (net < 0 ? '−' : '') + money(Math.abs(net)), net >= 0 ? 'more to receive than to pay' : 'more to pay than to receive') : null,
-    oldest ? stat('Waiting since', dateStr(oldest), 'the oldest unpaid claim') : null));
-  if (canEdit()) wrap.append(adds);
-  for (const p of sum.people) {
-    wrap.append(section(`${p.from} owes you · ${money(p.pending)}`, h('div', null,
-      rowList(p.claims.map((c) => ({ title: c.desc, sub: `${dateStr(c.date)} · was ${c.cat}${c.received > 0 ? ` · ${money(c.received)} of ${money(c.amount)} received` : ''}`, value: money(c.pending), tone: 'warn',
-        onClick: canEdit() ? () => txnForm(data.ledger.find((e) => e.id === c.id)) : null }))),
-      canEdit() ? h('div', { class: 'btn-row', style: { marginTop: 10 } }, btn('Money received', () => receivedForm(p.from), 'primary')) : null)));
+  const net = sum.total - owe.total;
+  wrap.append(h('div', { class: 'card cd-sum' },
+    h('span', null, h('small', null, 'To receive'), h('b', { class: sum.total ? 'warn' : '' }, money(sum.total))),
+    h('span', null, h('small', null, 'You owe'), h('b', { class: owe.total ? 'neg' : '' }, money(owe.total))),
+    sum.people.length && owe.people.length ? h('span', null, h('small', null, 'Net'), h('b', null, (net < 0 ? '−' : '') + money(Math.abs(net)))) : null), bar);
+  const showIn = cd.dir !== 'out', showOut = cd.dir !== 'in';
+
+  if (cd.view === 'open') {
+    const groups = [
+      ...(showIn ? sum.people.map((p) => ({ dir: 'in', name: p.from, pending: p.pending, count: p.count, oldest: p.oldest, act: canEdit() ? ['Received', () => receivedForm(p.from)] : null,
+        items: p.claims.map((c) => ({ date: c.date, text: c.desc, sub: c.received > 0 ? `${money(c.received)} of ${money(c.amount)} back` : c.cat, value: c.pending, click: canEdit() ? () => txnForm(data.ledger.find((e) => e.id === c.id)) : null })) })) : []),
+      ...(showOut ? owe.people.map((p) => ({ dir: 'out', name: p.to, pending: p.pending, count: p.count, oldest: p.oldest, act: canEdit() ? ['Paid back', () => payOweForm(p.to)] : null,
+        items: p.items.map((o) => ({ date: o.date, text: o.note || 'Owed to ' + p.to, sub: o.paid > 0 ? `${money(o.paid)} of ${money(o.amount)} paid` : o.creditId ? 'came into your bank' : '', value: o.pending, click: canEdit() ? () => oweForm(o) : null })) })) : []),
+    ].sort((a, b) => b.pending - a.pending);
+    if (!groups.length) wrap.append(h('div', { class: 'card' }, h('p', { class: 'empty' }, cd.dir === 'in' ? 'Nobody owes you anything right now.' : cd.dir === 'out' ? 'You do not owe anyone right now.' : 'All settled. Past payments are under History.')));
+    else wrap.append(h('div', { class: 'card cd-list' }, groups.map((g) => h('details', { class: 'cd-p' },
+      h('summary', null, h('i', { class: 'cd-dot cd-' + g.dir, title: g.dir === 'in' ? 'To receive' : 'You owe' }),
+        h('span', { class: 'cd-who' }, h('b', null, g.name), h('small', { class: 'cd-meta' }, `${g.count} ${g.count === 1 ? 'item' : 'items'} · since ${dateStr(g.oldest)}`)),
+        h('span', { class: 'cd-amt ' + (g.dir === 'in' ? 'warn' : 'neg') }, money(g.pending)),
+        g.act ? h('button', { class: 'small', type: 'button', onclick: (e) => { e.preventDefault(); e.stopPropagation(); g.act[1](); } }, g.act[0]) : h('span')),
+      g.items.map((it) => h('div', { class: 'cd-i', role: it.click ? 'button' : null, tabindex: it.click ? '0' : null, onclick: it.click || null },
+        h('span', { class: 'cd-d' }, dateStr(it.date)), h('span', { class: 'cd-t' }, it.text, it.sub ? h('small', { class: 'cd-meta' }, ' · ' + it.sub) : null), h('span', { class: 'cd-amt' }, money(it.value))))))));
+    return wrap;
   }
-  for (const p of owe.people) {
-    wrap.append(section(`You owe ${p.to} · ${money(p.pending)}`, h('div', null,
-      rowList(p.items.map((o) => ({ title: o.note || 'Owed to ' + p.to, sub: `${dateStr(o.date)}${o.creditId ? ' · came into your bank' : ''}${o.paid > 0 ? ` · ${money(o.paid)} of ${money(o.amount)} paid back` : ''}`, value: money(o.pending), tone: 'neg',
-        onClick: canEdit() ? () => oweForm(o) : null }))),
-      canEdit() ? h('div', { class: 'btn-row', style: { marginTop: 10 } }, btn('Money paid back', () => payOweForm(p.to), 'primary')) : null)));
+
+  // history: every payment made or received, newest first
+  const cut = cutoffFor(cd.period);
+  const events = [
+    ...(showIn ? paid.map((r) => ({ dir: 'in', date: r.date, text: 'Received from ' + (r.from || 'someone'), sub: r.parts.map((x) => x.claim.desc).join(', '), amount: r.amount, undo: async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} from ${r.from} goes back to “to receive”.` + (r.linked ? ' The bank entry keeps its old category.' : ' The entry added for it is removed.'), 'Undo')) mutate((d) => CL.undoRepayment(d, r.id)); } })) : []),
+    ...(showOut ? mine.map((r) => ({ dir: 'out', date: r.date, text: 'Paid back to ' + r.to, sub: r.debitId ? 'from your bank' : 'cash', amount: r.amount, undo: async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} goes back to “you owe ${r.to}”.` + (r.debitId ? ' The bank entry made for it is removed.' : ''), 'Undo')) mutate((d) => OW.undoPayment(d, r.id)); } })) : []),
+  ].filter((e) => !cut || e.date >= cut).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  wrap.append(h('div', { class: 'cd-bar' }, select2([['3', 'Last 3 months'], ['6', 'Last 6 months'], ['12', 'Last 12 months'], ['all', 'All time']], cd.period, 'Period', (v) => { cd.period = v; rerender(); }),
+    h('span', { class: 'cd-grow' }), canEdit() && settledN ? btn(`Clear settled history (${settledN})`, purgeForm, 'small') : null));
+  if (!events.length) wrap.append(h('div', { class: 'card' }, h('p', { class: 'empty' }, 'No payments in this period.')));
+  else {
+    const shownN = events.slice(0, 80);
+    wrap.append(h('div', { class: 'card cd-list' }, shownN.map((e) => h('div', { class: 'cd-i cd-h', role: canEdit() ? 'button' : null, tabindex: canEdit() ? '0' : null, onclick: canEdit() ? e.undo : null },
+      h('span', { class: 'cd-d' }, dateStr(e.date)), h('span', { class: 'cd-t' }, h('i', { class: 'cd-dot cd-' + e.dir }), ' ' + e.text, e.sub ? h('small', { class: 'cd-meta' }, ' · ' + e.sub) : null), h('span', { class: 'cd-amt ' + (e.dir === 'in' ? 'pos' : 'neg') }, money(e.amount))))));
+    if (events.length > shownN.length) wrap.append(h('p', { class: 'note' }, `Showing the latest ${shownN.length} of ${events.length}. Narrow the period to see the rest.`));
   }
-  if (paid.length) wrap.append(section('Paid back to you', rowList(paid.slice(0, 30).map((r) => ({ title: `${r.from || 'Received'} · ${money(r.amount)}`, sub: `${dateStr(r.date)} · ${r.parts.map((x) => x.claim.desc).join(', ')}`, value: money(r.amount), tone: 'pos',
-    onClick: canEdit() ? async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} from ${r.from} goes back to “yet to receive”.` + (r.linked ? ' The bank entry keeps its old category.' : ' The entry added for it is removed.'), 'Undo')) mutate((d) => CL.undoRepayment(d, r.id)); } : null }))
-    , { empty: 'Nothing paid back yet.' })));
-  if (mine.length) wrap.append(section('Paid back by you', rowList(mine.slice(0, 30).map((r) => ({ title: `${r.to} · ${money(r.amount)}`, sub: `${dateStr(r.date)}${r.debitId ? ' · paid from your bank' : ' · cash'}`, value: money(r.amount), tone: 'pos',
-    onClick: canEdit() ? async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} goes back to “you owe ${r.to}”.` + (r.debitId ? ' The bank entry made for it is removed.' : ''), 'Undo')) mutate((d) => OW.undoPayment(d, r.id)); } : null })))));
+  wrap.append(h('p', { class: 'note' }, 'History is kept until you clear it. Clearing removes only the tracking of fully paid items; your bank transactions are never deleted. Tap a payment to undo it.'));
   return wrap;
 }
+const select2 = (opts, cur, label, on) => { const el = h('select', { class: 'month-select', 'aria-label': label, onchange: (e) => on(e.target.value) }); setOptions(el, opts.map(([v, l]) => ({ value: v, label: l })), String(cur)); return el; };
