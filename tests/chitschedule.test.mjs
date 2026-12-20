@@ -70,8 +70,9 @@ const last = t.rateLast, now = t.rateNow;
 console.log('return if taken last month %', (last * 100).toFixed(2), '· month 7 %', (now * 100).toFixed(2), '· month 1 %', (t.rows[0].rate * 100).toFixed(2));
 ok(last > 0.14 && last < 0.18, 'last-month return about 16% a year (432,350 paid in over 20 months, 485,000 back)');
 ok(Math.abs(t.rows[19].rate - last) < 1e-9, 'the last row equals the headline XIRR');
-ok(t.rows.slice(0, 17).every((r, i, a) => i === 0 || r.rate > a[i - 1].rate) && t.rows[0].rate < now && now < last, 'an earlier month gives a smaller return (months 1 to 17 rise one by one)');
-ok(t.rows[0].rate > 0.05 && t.rows[0].rate < 0.11, 'month 1 is well under the last-month return');
+ok(t.rows.every((r, i, a) => i === 0 || r.rate > a[i - 1].rate) && t.rows.slice(0, 19).every((r) => r.rate < last), 'the return rises every month and the last month is the highest');
+ok(Math.abs(t.rows[17].rate - ((1 + last) * Math.pow(475000 / 485000, 1 / t.years) - 1)) < 1e-12, 'month 18 follows the formula');
+ok(t.rows[0].rate < 0 && t.rows[0].rate > -0.15, 'month 1 is a loss (340000 for 432350 paid in)');
 ok(t.rows.every((r) => r.rate != null), 'every month has a figure');
 ok(t.netNow === 394000 - 432350 && t.rows[19].net === 485000 - 432350, 'net against all dues');
 // the same number from an independent calculation (monthly IRR compounded)
