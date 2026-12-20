@@ -1,0 +1,65 @@
+// Chit with a monthly schedule: parsing, due per month, rates. Needs no data file.
+import * as CS from '../js/chitschedule.js';
+import * as C from '../js/calc.js';
+import { chitPending, chitCards, chitMonths } from '../js/monthinvest.js';
+let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } };
+const text = `5லட்சம் சீட்டு
+1வது  17750  340000
+2வது  18250  350000
+3வது  18750  360000
+4வது  19250  370000
+5வது  19750  380000
+6வது. 20100  387000
+7வது  20450  394000
+8வது  20800  401000
+9வது  21150  408000
+10வது 21500 415000
+11வது 21850 422000
+12வது 22200 429000
+13வது 22550 436000
+14வது 22900 443000
+15வது 23250 450000
+16வது 23600 457000
+17வது 24000 465000
+18வது 24500 475000
+19வது 24750 480000
+20வது 25000 485000`;
+const rows = CS.parseSchedule(text);
+ok(rows.length === 20 && rows[5].n === 6 && rows[5].due === 20100 && rows[19].prize === 485000, 'pasted Tamil table is read, heading skipped');
+ok(CS.parseSchedule('1\t1,000\t5,00,000\n2 1100 510000').length === 2 && CS.parseSchedule('1 1,000 5,00,000')[0].prize === 500000, 'commas in amounts');
+const throws = (t) => { try { CS.parseSchedule(t); return false; } catch (e) { return true; } };
+ok(throws('1 100') && throws('1 100 200\n3 100 200') && throws('1 100 200\n1 100 200') && throws('1 0 200'), 'bad rows are refused');
+ok(CS.parseSchedule('').length === 0, 'empty is fine');
+ok(CS.parseSchedule(CS.scheduleText(rows)).length === 20, 'text round trip');
+
+const sv = { id: 'sv1', name: '5L_Test', type: 'Chit', holder: 'A', rate: 0.08, depositDate: '2026-06-05', entries: [{ date: '2026-06-05', amount: 17750 }], schedule: rows };
+ok(CS.monthDate(sv, 1) === '2026-06-05' && CS.monthDate(sv, 20) === '2028-01-05' && CS.scheduleEnd(sv) === '2028-01-05', 'month dates and end');
+ok(CS.scheduleDue(sv, '2026-06') === 17750 && CS.scheduleDue(sv, '2026-12') === 20450 && CS.scheduleDue(sv, '2028-01') === 25000 && CS.scheduleDue(sv, '2028-02') === 0 && CS.scheduleDue(sv, '2026-05') === 0, 'due by calendar month');
+const t = CS.scheduleTable(sv, '2026-12-20');
+ok(t.now === 7 && t.due === 20450 && t.prize === 394000 && t.count === 20, 'current month 7 in December');
+ok(t.totalDue === 432350 && t.lastPrize === 485000, 'totals');
+const last = t.rateLast, now = t.rateNow;
+console.log('return if taken last month %', (last * 100).toFixed(2), '· cost if taken in month 7 %', (now * 100).toFixed(2), '· month 1 %', (t.rows[0].cost * 100).toFixed(2));
+ok(last > 0.14 && last < 0.18, 'last-month return about 16% a year (432,350 paid in over 20 months, 485,000 back)');
+ok(Math.abs(CS.earlyCost(sv, 8) - (485000 / 401000 - 1)) < 1e-9, 'month 8: 401000 now against 485000 exactly a year later = 20.95%');
+ok(Math.abs(now - (Math.pow(485000 / 394000, 365 / 396) - 1)) < 1e-9, 'month 7 cost uses the real days to the last month');
+ok(t.rows[19].cost === null && t.rateNow !== null && t.rows.slice(0, 19).every((r) => r.cost > 0), 'cost exists for every month before the last');
+ok(t.netNow === 394000 - 432350 && t.rows[19].net === 485000 - 432350, 'net against all dues');
+// the same number from an independent calculation (monthly IRR compounded)
+{ let lo = -0.5, hi = 0.5; const f = (r) => rows.reduce((a, x) => a - x.due / Math.pow(1 + r, x.n - 1), 0) + 485000 / Math.pow(1 + r, 19);
+  for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } const yearly = Math.pow(1 + lo, 12) - 1;
+  ok(Math.abs(yearly - last) < 0.004, 'agrees with a monthly IRR check (' + (yearly * 100).toFixed(2) + '%)'); }
+
+const sx = C.savingXirr(sv, '2026-12-20');
+ok(sx.xirrBasis === 'schedule' && Math.abs(sx.xirr - last) < 1e-9 && Math.abs(sx.xirrNow - now) < 1e-9 && sx.xirrNowMonth === 7, 'savingXirr uses the schedule');
+ok(C.savingMaturity(sv).amount === 485000 && C.savingEnd(sv) === '2028-01-05', 'maturity is the last prize, on the last month');
+ok(C.savingXirr({ ...sv, closed: { date: '2027-01-05', amount: 440000 } }, '2027-02-01').xirrKind === 'actual', 'a closed chit still uses the real amount');
+ok(C.savingXirr({ ...sv, schedule: undefined, payout: 480000, maturityDate: '2028-01-05' }, '2026-12-20').xirrBasis === 'payout', 'no schedule: old behaviour');
+ok(chitMonths(sv, 'chit') === 20 && chitMonths({ ...sv, tenure: 18, tenureType: 'Months' }, 'chit') === 18, 'length from the schedule, tenure still wins');
+
+const data = { savings: [sv], gold: { chits: [], schemes: [] }, settings: {} };
+let mp = chitPending(data, '2026-12'); ok(mp.rows.length === 1 && mp.rows[0].pending === 20450 && !mp.rows[0].done, 'December due is month 7 of the schedule: 20450');
+ok(chitPending(data, '2028-02').rows.length === 0, 'no dues after the last month');
+const cc = chitCards(data, '2026-12'); ok(cc.proj.length === 1 && cc.proj[0].amount === 20800, 'next month is exact (month 8: 20800)');
+ok(chitPending({ ...data, savings: [{ ...sv, schedule: undefined, monthly: 5000 }] }, '2026-12').rows[0].pending === 5000, 'without a schedule the monthly amount is used');
+console.log(bad ? bad + ' failed' : 'chitschedule ok'); process.exit(bad ? 1 : 0);
