@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.43.2 – Chit schedule: return for each month, current row highlighted
+The last column of the Monthly schedule is now **Return if taken (a year)**, not a cost. Every due is still paid until the chit ends, so taking it early gives a smaller return and the figure rises month by month, reaching the list's XIRR in the last month (on the 20-month sample: about 8.0% in month 1, 13.0% in month 7, 16.3% in month 20). It is a modified IRR with the dues and the prize both carried at the last-month rate, because a plain XIRR over these flows has several answers or none for middle months. The "now" row has its own colour (past months are greyer) and the schedule opens unfolded.
+
 ## Release 9.43.1 – Chit schedule: paste with dates
 The Monthly schedule box also accepts rows that start with the due date instead of a month number (for example `05-12-2026  35500  680000`, day-month-year, tabs or spaces). The months are numbered 1, 2, 3 in date order, and they must follow one another with none missing. If the start date is empty, the first date becomes the start date; if it is set to a different month, you are told. Before this, a dated line was read as month 5 and refused as "entered twice".
 

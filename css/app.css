@@ -2322,3 +2322,8 @@ details.cd-p > summary::-webkit-details-marker { display: none; }
   .rp-meta { display: block; grid-area: w; font-size: .8rem; color: var(--muted); }
   .rp-act { grid-area: a; justify-content: flex-start; }
 }
+
+/* chit monthly schedule: the current month stands out, past months are quieter */
+.sch-now td { background: var(--brand-soft); color: var(--ink); font-weight: 650; }
+.sch-now td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+.sch-past td { color: var(--muted); }
