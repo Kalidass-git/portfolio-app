@@ -672,7 +672,7 @@ function scheduleBlock(cur) {
       { label: 'Month', get: (r) => (r.now ? r.n + ' · now' : String(r.n)) }, { label: 'Date', get: (r) => dateStr(r.date) },
       { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Return if taken (a year)', cls: 'r', get: (r) => rate(r.rate) },
     ], t.rows, { empty: '', rowClass: (r) => (r.now ? 'sch-now' : r.past ? 'sch-past' : '') })),
-    h('p', { class: 'note' }, 'Return if taken: the dues are paid every month until the last one however early you take the chit, so an early month gives a smaller return. It is worked out with both the dues and the prize at the last-month rate, so the last row equals the XIRR on the list.'),
+    h('p', { class: 'note' }, `Return if taken = (1 + ${rate(t.rateLast)}) × (that month's prize ÷ ${money(t.lastPrize)}) ^ (1 ÷ ${(t.years).toFixed(2)} years) − 1. The dues are the same whenever you take the chit, so only the prize changes; a smaller prize gives a smaller return, and the last month equals the XIRR on the list. Money received early is not assumed to earn anything elsewhere.`),
   ];
 }
 function openSaving(row) {

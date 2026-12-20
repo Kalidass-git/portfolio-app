@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.43.3 – Chit schedule: a return you can check by hand
+The previous return per month assumed money received early earns the last-month rate elsewhere. On a real schedule that put month 18 above month 20. It is replaced by one plain rule: return if taken in month k = (1 + return if taken in the last month) × (prize k ÷ last prize) ^ (1 ÷ years of the chit) − 1. The dues are the same whenever you take the chit, so only the prize changes; early money is not assumed to earn anything. The last month equals the XIRR on the list and every earlier month is lower, one by one (sample: −7.1% in month 1, 2.0% in month 7, 16.3% in month 20). The formula is printed under the schedule.
+
 ## Release 9.43.2 – Chit schedule: return for each month, current row highlighted
 The last column of the Monthly schedule is now **Return if taken (a year)**, not a cost. Every due is still paid until the chit ends, so taking it early gives a smaller return and the figure rises month by month, reaching the list's XIRR in the last month (on the 20-month sample: about 8.0% in month 1, 13.0% in month 7, 16.3% in month 20). It is a modified IRR with the dues and the prize both carried at the last-month rate, because a plain XIRR over these flows has several answers or none for middle months. The "now" row has its own colour (past months are greyer) and the schedule opens unfolded.
 
