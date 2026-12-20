@@ -28,7 +28,7 @@ const rows = CS.parseSchedule(text);
 ok(rows.length === 20 && rows[5].n === 6 && rows[5].due === 20100 && rows[19].prize === 485000, 'pasted Tamil table is read, heading skipped');
 ok(CS.parseSchedule('1\t1,000\t5,00,000\n2 1100 510000').length === 2 && CS.parseSchedule('1 1,000 5,00,000')[0].prize === 500000, 'commas in amounts');
 const throws = (t) => { try { CS.parseSchedule(t); return false; } catch (e) { return true; } };
-ok(throws('1 100') && throws('1 100 200\n3 100 200') && throws('1 100 200\n1 100 200') && throws('1 0 200'), 'bad rows are refused');
+ok(throws('1 100 200\n3 100 200') && throws('1 100 200\n1 100 200') && throws('1 0 200') && throws('1 100 200\n2 110'), 'bad rows are refused (a gap, a repeat, zero, some lines without the amount received)');
 ok(CS.parseSchedule('').length === 0, 'empty is fine');
 ok(CS.parseSchedule(CS.scheduleText(rows)).length === 20, 'text round trip');
 
@@ -60,6 +60,31 @@ ok(CS.parseSchedule(CS.scheduleText(rows)).length === 20, 'text round trip');
   const dv = { id: 'x', name: 'x', type: 'Chit', depositDate: r.firstDate, entries: [], schedule: r.rows };
   const tt = CS.scheduleTable(dv, '2026-12-20'); ok(tt.now === 1 && tt.due === 35500 && tt.lastPrize === 970000, 'table from dated rows');
   console.log('dated chit: return if taken in the last month %', (tt.rateLast * 100).toFixed(2), '· if taken in month 1 %', (tt.rateNow * 100).toFixed(2)); }
+// the amount received is optional: estimated from members x due x (1 - commission)
+{ const P = `10-06-2026\t8200
+10-07-2026\t10000
+10-08-2026\t8600
+10-09-2026\t8800
+10-10-2026\t9000
+10-11-2026\t9200
+10-12-2026\t9400
+10-01-2027\t9600
+10-02-2027\t9800
+10-03-2027\t10000`;
+  const r = CS.parseScheduleFull(P);
+  ok(r.rows.length === 10 && r.firstDate === '2026-06-10' && r.rows[0].prize === undefined && r.rows[1].due === 10000, 'dated rows without the amount received are read');
+  ok(CS.parseSchedule('1 100\n2 110').length === 2 && CS.parseSchedule('1 100\n2 110')[1].prize === undefined, 'month-number rows without it too');
+  const ev = { id: 'e', name: 'e', type: 'Chit', depositDate: r.firstDate, entries: [], schedule: r.rows };
+  const rows = CS.scheduleRows(ev);
+  ok(rows[0].est && rows[0].prize === Math.round(10 * 8200 * 0.95) && rows[9].prize === 95000, 'default estimate: 10 members, 5% commission (82000 -> 77900, 100000 -> 95000)');
+  const ev2 = { ...ev, members: 20, commission: 0.04 }; ok(CS.scheduleRows(ev2)[9].prize === 20 * 10000 * 0.96, 'members and commission from the chit');
+  ok(CS.scheduleRows({ ...ev, commission: 0 })[9].prize === 100000, 'a commission of 0 is honoured');
+  const tb = CS.scheduleTable(ev, '2026-12-20');
+  ok(tb.estimated && tb.now === 7 && tb.due === 9400 && tb.assume.members === 10 && tb.assume.commissionDefault, 'table says it is estimated and what was assumed');
+  const mixed = { ...ev, schedule: [{ n: 1, due: 100, prize: 900 }, { n: 2, due: 110 }] }; ok(CS.scheduleRows(mixed)[1].est && !CS.scheduleRows(mixed)[0].est, 'a row with an amount keeps it');
+  ok(CS.scheduleText(r.rows).split('\n')[0] === '1\t8200', 'text for the edit box has no empty amount');
+  const sx = C.savingXirr(ev, '2026-12-20'); console.log('estimated chit: XIRR if taken last month %', sx.xirr == null ? 'none' : (sx.xirr * 100).toFixed(2), '· total dues', rows.reduce((a, x) => a + x.due, 0), '· last prize', rows[9].prize);
+  ok(sx.xirrBasis === 'schedule', 'XIRR works from estimated amounts'); }
 const sv = { id: 'sv1', name: '5L_Test', type: 'Chit', holder: 'A', rate: 0.08, depositDate: '2026-06-05', entries: [{ date: '2026-06-05', amount: 17750 }], schedule: rows };
 ok(CS.monthDate(sv, 1) === '2026-06-05' && CS.monthDate(sv, 20) === '2028-01-05' && CS.scheduleEnd(sv) === '2028-01-05', 'month dates and end');
 ok(CS.scheduleDue(sv, '2026-06') === 17750 && CS.scheduleDue(sv, '2026-12') === 20450 && CS.scheduleDue(sv, '2028-01') === 25000 && CS.scheduleDue(sv, '2028-02') === 0 && CS.scheduleDue(sv, '2026-05') === 0, 'due by calendar month');

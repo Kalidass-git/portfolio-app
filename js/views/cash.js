@@ -478,7 +478,11 @@ function savingForm(sv) {
       { key: 'monthly', label: 'Payable this month (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you have to pay into it this month (not needed when a monthly schedule is entered below). Home keeps this amount aside until you pay it. Chit amounts change every month, so update it each month; leave it empty to keep nothing aside.' },
       { key: 'nextPayment', label: 'Monthly payment for the remaining months (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you expect to pay each month from now to the end. Used for the estimated XIRR and the projected payout. Leave empty to assume the average paid so far.' },
       { key: 'scheduleText', label: 'Monthly schedule (optional)', type: 'textarea', showIf: (v) => v.type === 'Chit',
-        hint: 'For a chit with fixed amounts. One line per month: month number (or the due date, like 05-12-2026), amount due, amount you receive if you take the chit that month. Paste it as it is (for example “1  17750  340000”). The start date above is month 1; if you paste dates and leave the start date empty, the first date is used. When filled, the amount due each month, the estimated XIRR (chit taken in the last month) and the rate if taken this month all come from it.' },
+        hint: 'For a chit with fixed amounts. One line per month: month number (or the due date, like 05-12-2026), amount due, amount you receive if you take the chit that month (leave it off when you do not know it: it is then estimated from the members and commission below). Paste it as it is (for example “1  17750  340000”). The start date above is month 1; if you paste dates and leave the start date empty, the first date is used. When filled, the amount due each month, the estimated XIRR (chit taken in the last month) and the rate if taken this month all come from it.' },
+      { key: 'members', label: 'Chit members (optional)', type: 'number', half: true, showIf: (v) => v.type === 'Chit' && String(v.scheduleText || '').trim() !== '',
+        hint: 'Only used for a schedule without the amount received: that month\'s pot is members × the amount due. Empty = the number of months.' },
+      { key: 'commission', label: 'Commission paid (%, optional)', type: 'percent', half: true, showIf: (v) => v.type === 'Chit' && String(v.scheduleText || '').trim() !== '',
+        hint: 'Taken off the pot to get the amount you would receive. Empty = 5%.' },
       { key: 'desc', label: 'Notes / who to contact', type: 'textarea' },
     ],
     onSave: (v) => {
@@ -496,9 +500,9 @@ function savingForm(sv) {
       if (sched.length) rec.schedule = sched; else delete rec.schedule;
       if (rec.type === NEWTYPE) { rec.type = rec.newType; d.savingTypes = [...new Set([...(d.savingTypes || []), rec.type])]; }
       delete rec.newType;
-      const blank = (k) => !(Number(rec[k]) > 0); const clear = ['payout', 'nextPayment', 'monthly'].filter(blank); clear.forEach((k) => delete rec[k]);
+      const blank = (k) => !(Number(rec[k]) > 0); const clear = ['payout', 'nextPayment', 'monthly', 'members'].filter(blank); if (rec.commission === '' || rec.commission == null || Number.isNaN(Number(rec.commission))) clear.push('commission'); clear.forEach((k) => delete rec[k]);
       rec.organiser = String(rec.organiser || '').trim(); if (!rec.organiser) delete rec.organiser;
-      if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; if (!sched.length) delete t.schedule; }
+      if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; if (!sched.length) { delete t.schedule; delete t.members; delete t.commission; } }
       });
     },
     onDelete: isNew ? null : () => mutate((d) => { d.savings = d.savings.filter((x) => x.id !== sv.id); }),
@@ -665,15 +669,16 @@ function scheduleBlock(cur) {
   const rate = (x) => (x == null ? '–' : pct(x, 1)), net = (x) => (x >= 0 ? '+' : '−') + money(Math.abs(x));
   return [
     h('p', { class: 'note' }, `Month ${t.now} of ${t.count} · due this month ${money(t.due)}`),
+    t.estimated ? h('p', { class: 'note' }, `Amounts you receive (≈) are estimated: ${t.assume.members} members${t.assume.membersDefault ? ' (the number of months)' : ''} × that month's due, less ${(t.assume.commission * 100).toFixed(2).replace(/\.?0+$/, '')}% commission${t.assume.commissionDefault ? ' (assumed; set it on Edit account)' : ''}. Enter the real amounts in the schedule when you have them.`) : null,
     h('p', { class: 'note' }, t.now === t.count
       ? `This is the last month: you receive ${money(t.prize)}, ${rate(t.rateLast)} a year on what you paid in.`
       : `If taken this month you receive ${money(t.prize)}, which is ${net(t.netNow)} against the ${money(t.totalDue)} you pay in over the whole chit (the remaining dues are still paid). That is ${rate(t.rateNow)} a year, against ${rate(t.rateLast)} if you wait and take it in the last month (${money(t.lastPrize)}, the XIRR on the list).`),
     h('details', { open: true }, h('summary', null, 'Monthly schedule'), table([
       { label: 'Month', get: (r) => (r.now ? r.n + ' · now' : String(r.n)) }, { label: 'Date', get: (r) => dateStr(r.date) },
-      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Return if taken (a year)', cls: 'r', get: (r) => rate(r.rate) },
+      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => (r.est ? '≈ ' : '') + money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Return if taken (a year)', cls: 'r', get: (r) => rate(r.rate) },
     ], t.rows, { empty: '', rowClass: (r) => (r.now ? 'sch-now' : r.past ? 'sch-past' : '') })),
     h('p', { class: 'note' }, `Return if taken = (1 + ${rate(t.rateLast)}) × (that month's prize ÷ ${money(t.lastPrize)}) ^ (1 ÷ ${(t.years).toFixed(2)} years) − 1. The dues are the same whenever you take the chit, so only the prize changes; a smaller prize gives a smaller return, and the last month equals the XIRR on the list. Money received early is not assumed to earn anything elsewhere.`),
-  ];
+  ].filter(Boolean);
 }
 function openSaving(row) {
   const sv = S.data.savings.find((s) => s.id === row.id);

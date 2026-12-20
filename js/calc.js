@@ -312,7 +312,10 @@ export function savingMaturity(sv) {
 export function savingXirr(sv, asOf) {
   if (sv.type === 'EPF' || sv.type === 'PPF') return {};
   const ents = sv.entries.filter((e) => e.amount > 0 && e.date);
-  if (!ents.length) return {};
+  if (!ents.length) {   // nothing paid yet: a chit with a schedule still has its estimate
+    const t0 = sv.closed ? null : scheduleTable(sv, asOf);
+    return t0 && t0.rateLast != null ? { xirr: t0.rateLast, xirrKind: 'estimate', xirrBasis: 'schedule', xirrNow: t0.rateNow, xirrNowMonth: t0.now } : {};
+  }
   const flows = ents.map((e) => ({ t: toMs(e.date), amount: -e.amount }));
   if (sv.closed) { const x = xirr(flows.concat([{ t: toMs(sv.closed.date), amount: sv.closed.amount }])); return { xirr: x, xirrKind: 'actual' }; }
   // a chit with a schedule: the return if it is taken in the last month; xirrNow is the return if it were taken this month

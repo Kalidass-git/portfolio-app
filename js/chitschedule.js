@@ -1,5 +1,7 @@
 // A chit with a fixed schedule: for each month number, what you pay (due) and what you would receive if you took the chit that month (prize).
 // Stored on the savings record as the optional field  schedule: [{ n, due, prize }]  (month 1 is the month of the start date). Older records have none and work as before.
+// prize may be left out: it is then estimated as  members x due x (1 - commission)  from the optional savings fields  members  (default: the number of months)
+// and  commission  (a decimal, default 5%), and the row is marked est.
 // Pure functions, no DOM.
 import { addMonths, toMs, xirr } from './calc.js';
 
@@ -24,30 +26,31 @@ export function parseScheduleFull(text) {
     const rest = m ? line.slice(m[0].length) : line;
     const nums = (rest.match(NUM) || []).map((s) => Number(s.replace(/,/g, '')));
     if (m) {
-      if (nums.length < 2) throw new Error(`“${line}” needs the date, amount due and amount received.`);
+      if (nums.length < 1) throw new Error(`“${line}” needs the date and the amount due (and the amount received, if you know it).`);
       const iso = m[4] ? `${m[4]}-${m[5]}-${m[6]}` : `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
       if (Number.isNaN(Date.parse(iso + 'T00:00:00Z')) || Number(iso.slice(5, 7)) > 12) throw new Error(`“${line}”: the date looks wrong (use day-month-year).`);
       const [due, prize] = nums;
-      if (!(due > 0) || !(prize > 0)) throw new Error(`“${line}”: amounts must be above zero.`);
-      dated.push({ date: iso, due, prize });
+      if (!(due > 0) || (prize !== undefined && !(prize > 0))) throw new Error(`“${line}”: amounts must be above zero.`);
+      dated.push({ date: iso, due, ...(prize > 0 ? { prize } : {}) });
       continue;
     }
     if (nums.length < 2) continue;
-    if (nums.length === 2) throw new Error(`“${line}” needs three numbers: month, amount due, amount received.`);
     const [n, due, prize] = nums;
     if (!Number.isInteger(n) || n < 1 || n > 240) throw new Error(`“${line}”: the month number looks wrong.`);
-    if (!(due > 0) || !(prize > 0)) throw new Error(`“${line}”: amounts must be above zero.`);
+    if (!(due > 0) || (prize !== undefined && !(prize > 0))) throw new Error(`“${line}”: amounts must be above zero.`);
     if (rows.some((r) => r.n === n)) throw new Error(`Month ${n} is entered twice.`);
-    rows.push({ n, due, prize });
+    rows.push({ n, due, ...(prize > 0 ? { prize } : {}) });
   }
   if (dated.length && rows.length) throw new Error('Some lines start with a date and some with a month number. Use one kind.');
+  const all = dated.length ? dated : rows;
+  if (all.some((r) => r.prize > 0) && all.some((r) => !(r.prize > 0))) throw new Error('Some lines have the amount received and some do not. Give it on every line, or on none (it is then estimated).');
   if (dated.length) {
     dated.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const ym = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
     dated.forEach((r, i) => {
       if (i && ym(r.date) === ym(dated[i - 1].date)) throw new Error(`Two lines fall in the same month (${r.date.slice(8, 10)}-${r.date.slice(5, 7)}-${r.date.slice(0, 4)}).`);
       if (i && ym(r.date) !== ym(dated[i - 1].date) + 1) throw new Error(`A month is missing before ${r.date.slice(8, 10)}-${r.date.slice(5, 7)}-${r.date.slice(0, 4)}.`);
-      rows.push({ n: i + 1, due: r.due, prize: r.prize });
+      rows.push({ n: i + 1, due: r.due, ...(r.prize > 0 ? { prize: r.prize } : {}) });
     });
     return { rows, firstDate: dated[0].date };
   }
@@ -57,12 +60,25 @@ export function parseScheduleFull(text) {
 }
 export const parseSchedule = (text) => parseScheduleFull(text).rows;
 /** The rows as text for the edit box. */
-export const scheduleText = (rows) => (rows || []).map((r) => `${r.n}\t${r.due}\t${r.prize}`).join('\n');
+export const scheduleText = (rows) => (rows || []).map((r) => `${r.n}\t${r.due}${r.prize > 0 ? '\t' + r.prize : ''}`).join('\n');
 
-/** The schedule of a chit, or [] when it has none (or it is not a chit). */
+export const DEFAULT_COMMISSION = 0.05;
+/** The numbers used when the amount received is not given: members (default: the number of months) and commission (default 5%). */
+export function prizeAssumption(sv, count) {
+  const m = Number(sv && sv.members), c = sv && sv.commission;
+  const hasC = c !== undefined && c !== null && c !== '' && Number(c) >= 0 && Number(c) < 1;
+  return { members: m > 0 ? Math.round(m) : count, commission: hasC ? Number(c) : DEFAULT_COMMISSION, membersDefault: !(m > 0), commissionDefault: !hasC };
+}
+/**
+ * The schedule of a chit, or [] when it has none (or it is not a chit). A row without an amount received gets an estimate:
+ * everybody pays that month's due, so the pot is members x due, less the commission. Estimated rows carry est: true.
+ */
 export function scheduleRows(sv) {
   const s = sv && sv.type === 'Chit' && Array.isArray(sv.schedule) ? sv.schedule : [];
-  return s.filter((r) => r && r.n >= 1 && r.due > 0 && r.prize > 0).slice().sort((a, b) => a.n - b.n);
+  const raw = s.filter((r) => r && r.n >= 1 && r.due > 0).slice().sort((a, b) => a.n - b.n);
+  if (!raw.length) return [];
+  const as = prizeAssumption(sv, raw.length);
+  return raw.map((r) => (r.prize > 0 ? r : { ...r, prize: Math.round(as.members * r.due * (1 - as.commission)), est: true }));
 }
 /** Day of month 1: the start date, else the first payment. */
 export function scheduleStart(sv) {
@@ -119,7 +135,7 @@ export function scheduleTable(sv, asOf) {
   if (!rows.length || !scheduleStart(sv)) return null;
   const raw = monthNumber(sv, asOf.slice(0, 7)), now = Math.min(rows.length, Math.max(1, raw));
   const totalDue = rows.reduce((a, r) => a + r.due, 0);
-  const out = rows.map((r) => ({ n: r.n, date: monthDate(sv, r.n), due: r.due, prize: r.prize, rate: returnIfTaken(sv, r.n), net: r.prize - totalDue, now: r.n === now, past: r.n < raw }));
+  const out = rows.map((r) => ({ n: r.n, date: monthDate(sv, r.n), due: r.due, prize: r.prize, est: !!r.est, rate: returnIfTaken(sv, r.n), net: r.prize - totalDue, now: r.n === now, past: r.n < raw }));
   return { rows: out, count: rows.length, now, due: rows[now - 1].due, prize: rows[now - 1].prize, rateNow: out[now - 1].rate, rateLast: returnIfLast(sv),
-    totalDue, lastPrize: rows[rows.length - 1].prize, netNow: out[now - 1].net, years: (toMs(monthDate(sv, rows.length)) - toMs(monthDate(sv, 1))) / 86400000 / 365 };
+    totalDue, lastPrize: rows[rows.length - 1].prize, netNow: out[now - 1].net, estimated: rows.some((r) => r.est), assume: prizeAssumption(sv, rows.length), years: (toMs(monthDate(sv, rows.length)) - toMs(monthDate(sv, 1))) / 86400000 / 365 };
 }
