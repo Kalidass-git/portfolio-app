@@ -686,7 +686,7 @@ function receivedForm(person) {
       { key: 'from', label: 'Paid back by', type: 'select', options: sum.people.map((p) => ({ value: p.from, label: `${p.from} · ${money(p.pending)} due` })), required: true,
         onInput: (el, inputs) => { if (inputs.amount && !inputs.credit.value) inputs.amount.value = owed(el.value); } },
       { key: 'credit', label: 'Is it already in your bank list?', type: 'select', options: [{ value: '', label: 'No, add it as new money received' }, ...credits.map((e) => ({ value: String(e.id), label: `${dateStr(e.date)} · ${money(e.credit)} · ${e.desc}` }))] },
-      { key: 'amount', label: 'Amount (₹)', type: 'number', required: true, half: true, showIf: (v) => !v.credit, hint: 'Part payments are fine. The oldest claims are paid first.' },
+      { key: 'amount', label: 'Amount (₹)', type: 'number', required: true, half: true, showIf: (v) => !v.credit, hint: 'Part payments are fine, and so is more than the claims (bills combined). The oldest claims are paid first; any extra is kept as extra, not income.' },
       { key: 'date', label: 'Date', type: 'date', required: true, half: true, showIf: (v) => !v.credit },
       { key: 'acct', label: 'Received in account', type: 'select', options: accts, required: true, showIf: (v) => !v.credit },
     ],
@@ -810,7 +810,7 @@ export function claimsTab() {
   // history: every payment made or received, newest first
   const cut = cutoffFor(cd.period);
   const events = [
-    ...(showIn ? paid.map((r) => ({ dir: 'in', date: r.date, text: 'Received from ' + (r.from || 'someone'), sub: r.parts.map((x) => x.claim.desc).join(', '), amount: r.amount, undo: async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} from ${r.from} goes back to “to receive”.` + (r.linked ? ' The bank entry keeps its old category.' : ' The entry added for it is removed.'), 'Undo')) mutate((d) => CL.undoRepayment(d, r.id)); } })) : []),
+    ...(showIn ? paid.map((r) => ({ dir: 'in', date: r.date, text: 'Received from ' + (r.from || 'someone'), sub: r.parts.map((x) => x.claim.desc).join(', ') + (r.extra > 0 ? ` · incl. ${money(r.extra)} extra` : ''), amount: r.amount, undo: async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} from ${r.from} goes back to “to receive”.` + (r.linked ? ' The bank entry keeps its old category.' : ' The entry added for it is removed.'), 'Undo')) mutate((d) => CL.undoRepayment(d, r.id)); } })) : []),
     ...(showOut ? mine.map((r) => ({ dir: 'out', date: r.date, text: 'Paid back to ' + r.to, sub: r.debitId ? 'from your bank' : 'cash', amount: r.amount, undo: async () => { if (await confirmDialog(`Undo this payment? ${money(r.amount)} goes back to “you owe ${r.to}”.` + (r.debitId ? ' The bank entry made for it is removed.' : ''), 'Undo')) mutate((d) => OW.undoPayment(d, r.id)); } })) : []),
   ].filter((e) => !cut || e.date >= cut).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   wrap.append(h('div', { class: 'cd-bar' }, select2([['3', 'Last 3 months'], ['6', 'Last 6 months'], ['12', 'Last 12 months'], ['all', 'All time']], cd.period, 'Period', (v) => { cd.period = v; rerender(); }),

@@ -2,7 +2,7 @@
 
 > **Starting a new session? Do this first.** 1) Read this file, then the top three entries of `docs/SETUP.md`. 2) Clone, branch `release-X.Y.Z` off `origin/main` (check which PRs the owner has merged: `git log origin/main`). 3) Say what you have read, list "Waiting for the owner" below, and ask what to build. 4) The owner works in short numbered requests; do them all in one release, test, bump, open one PR. He checks on his real data, which you never see: say how each rule works so he can check it.
 
-**Repo:** https://github.com/Kalidass-git/portfolio-app (public), branch `main`. Latest release 9.11.0 (cache `family-wealth-v220`). Clone with `git clone https://github.com/Kalidass-git/portfolio-app.git`, run `python3 -m http.server 8765` in the folder, open http://localhost:8765. No build step.
+**Repo:** https://github.com/Kalidass-git/portfolio-app (public), branch `main`. Latest release 9.42.0 (cache `family-wealth-v251`). Clone with `git clone https://github.com/Kalidass-git/portfolio-app.git`, run `python3 -m http.server 8765` in the folder, open http://localhost:8765. No build step.
 
 Read this first, then `docs/SETUP.md` (release notes, newest first) and `README.md`.
 
@@ -47,6 +47,9 @@ A no-build installable web app (PWA, vanilla ES modules) that mirrors the owner'
 
 ## Release process
 Branch off `origin/main` (`release-X.Y.Z`), change files, bump `js/version.js` and the cache name in `sw.js`, add notes at the top of the release list in `docs/SETUP.md`, push, and open a PR to `main` with `gh api` (GraphQL is blocked). The owner merges it. Always base on `origin/main` so stacked PRs do not leave main behind.
+
+## State after 9.42.0
+`CL.applyRepayment` (js/claims.js) no longer refuses more than is owed: claims are paid oldest first and the rest is stored on the credit as optional `claimExtra` (kept in "Claim back", not income). `repayments()` returns `extra`; the history line shows it; undo and purge drop it. tests/claims.test.mjs.
 
 ## State after 9.41.0
 Restore points use `.rp-tbl`/`.rp-r` (grid, fixed last column for buttons; stacked card under 1180px) in js/views/backups.js and css/app.css.

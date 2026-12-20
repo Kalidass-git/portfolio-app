@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.42.0 – Company repays more than the claim
+In Claims & dues, Money received no longer has to match what is due. If a company repays more than the bills you claimed (for example you paid 3,000, combined bills, and 4,000 came back), the oldest claims are settled first and the rest is kept on that bank entry as "extra". It stays in the Claim back category, so it is not counted as income or spending, and the history line shows "incl. ₹1,000 extra". Undo removes the extra too. Linking an existing bank credit works the same way. No stored data changes; the new field `claimExtra` is optional.
+
 ## Release 9.41.0 – Restore points layout
 Restore points are an aligned table on wide screens (name, made, type, size, entries and the Restore, Download and Delete buttons on one line, using the full width) and a compact two-line card on phones and narrow windows. The Settings page is also a little wider on desktop.
 
