@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.45.0 – Chit schedule: commission worked out the way your chits work
+Leaving the amount received off the schedule now estimates it as **members × that month's due − the organiser's commission**, where the commission is a fixed amount: a percentage of the chit value (members × the full instalment). This reproduces both of your own tables exactly (20 × due − 15,000 on the 5 lakh chit, 20 × due − 30,000 on the 10 lakh chit: 3% of the chit value), so the default commission is now **3%** (it was 5% of the month's pot). The detail view prints the amount and its basis.
+New optional box **Months the organiser takes** (for example `2`): in those months the chit cannot be taken by you, so the table shows "organiser takes it" and no return, and the note says so; your dues still count. Fields `organiserMonths` (list of month numbers), `members` and `commission` are optional; nothing stored changes.
+
 ## Release 9.44.0 – Chit schedule: amount received is optional
 In the Monthly schedule you can leave the third number off (month or date, then the amount due only). The amount you would receive in each month is then estimated as members × that month's due, less the commission, and shown with ≈. Two new optional boxes appear under the schedule: **Chit members** (empty = the number of months) and **Commission paid (%)** (empty = 5%, a commission of 0 is respected). The detail view says what was assumed. Either every line has the amount received or none does. Return, XIRR and dues work as before, and a chit with a schedule shows its estimated XIRR even before the first payment is entered. Fields `members` and `commission` are optional; nothing stored changes.
 

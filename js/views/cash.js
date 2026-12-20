@@ -464,7 +464,7 @@ function savingForm(sv) {
   const { data } = S;
   const autoEnd = (input, inputs) => { const d = C.maturityFromTenure(inputs.depositDate.value, inputs.tenure.value, inputs.tenureUnit.value); if (d) inputs.maturityDate.value = d; };
   formDialog({
-    title: isNew ? 'Add savings account' : 'Edit ' + sv.name, value: sv ? { ...sv, tenureUnit: sv.tenureType, scheduleText: CS.scheduleText(sv.schedule) } : { type: 'Chit', compound: 'Monthly', tenureUnit: 'Months', holder: 'Kalidass' },
+    title: isNew ? 'Add savings account' : 'Edit ' + sv.name, value: sv ? { ...sv, tenureUnit: sv.tenureType, scheduleText: CS.scheduleText(sv.schedule), organiserText: (sv.organiserMonths || []).join(', ') } : { type: 'Chit', compound: 'Monthly', tenureUnit: 'Months', holder: 'Kalidass' },
     fields: [
       { key: 'name', label: 'Name', required: true },
       { key: 'type', label: 'Type', type: 'select', options: [...typeList(data).map((t) => ({ value: t, label: t })), { value: NEWTYPE, label: '+ New type…' }] },
@@ -482,27 +482,31 @@ function savingForm(sv) {
       { key: 'members', label: 'Chit members (optional)', type: 'number', half: true, showIf: (v) => v.type === 'Chit' && String(v.scheduleText || '').trim() !== '',
         hint: 'Only used for a schedule without the amount received: that month\'s pot is members × the amount due. Empty = the number of months.' },
       { key: 'commission', label: 'Commission paid (%, optional)', type: 'percent', half: true, showIf: (v) => v.type === 'Chit' && String(v.scheduleText || '').trim() !== '',
-        hint: 'Taken off the pot to get the amount you would receive. Empty = 5%.' },
+        hint: 'A percentage of the chit value (members × the full instalment), kept by the organiser every month and taken off the pot. Empty = 3%.' },
+      { key: 'organiserText', label: 'Months the organiser takes (optional)', type: 'text', showIf: (v) => v.type === 'Chit' && String(v.scheduleText || '').trim() !== '',
+        hint: 'Month numbers, like 2. The organiser takes the chit in that month, so you cannot, and everybody pays the full amount.' },
       { key: 'desc', label: 'Notes / who to contact', type: 'textarea' },
     ],
     onSave: (v) => {
-      let sched = [];
+      let sched = [], org = [];
       if (v.type === 'Chit') {
         let first = null;
         try { ({ rows: sched, firstDate: first } = CS.parseScheduleFull(v.scheduleText)); } catch (e) { toast(e.message, 'bad'); return false; }
         // dates pasted with the table: the first one is month 1, so it is the start date when none is set
         if (first && !v.depositDate) v = { ...v, depositDate: first };
         else if (first && v.depositDate.slice(0, 7) !== first.slice(0, 7)) { toast(`The first date in the schedule is ${dateStr(first)} but the start date is ${dateStr(v.depositDate)}. Month 1 must be the start month.`, 'bad'); return false; }
+        try { org = CS.parseMonthList(v.organiserText, sched.length); } catch (e) { toast(e.message, 'bad'); return false; }
         if (sched.length && !v.depositDate && !(sv && (sv.entries || []).length)) { toast('Enter the start date first: it is month 1 of the schedule.', 'bad'); return false; }
       }
       mutate((d) => {
-      const rec = { ...v }; rec.tenureType = rec.tenureUnit; delete rec.tenureUnit; delete rec.scheduleText;
+      const rec = { ...v }; rec.tenureType = rec.tenureUnit; delete rec.tenureUnit; delete rec.scheduleText; delete rec.organiserText;
+      if (sched.length && org.length) rec.organiserMonths = org;
       if (sched.length) rec.schedule = sched; else delete rec.schedule;
       if (rec.type === NEWTYPE) { rec.type = rec.newType; d.savingTypes = [...new Set([...(d.savingTypes || []), rec.type])]; }
       delete rec.newType;
       const blank = (k) => !(Number(rec[k]) > 0); const clear = ['payout', 'nextPayment', 'monthly', 'members'].filter(blank); if (rec.commission === '' || rec.commission == null || Number.isNaN(Number(rec.commission))) clear.push('commission'); clear.forEach((k) => delete rec[k]);
       rec.organiser = String(rec.organiser || '').trim(); if (!rec.organiser) delete rec.organiser;
-      if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; if (!sched.length) { delete t.schedule; delete t.members; delete t.commission; } }
+      if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; if (!sched.length) { delete t.schedule; delete t.members; delete t.commission; } if (!(sched.length && org.length)) delete t.organiserMonths; }
       });
     },
     onDelete: isNew ? null : () => mutate((d) => { d.savings = d.savings.filter((x) => x.id !== sv.id); }),
@@ -669,13 +673,15 @@ function scheduleBlock(cur) {
   const rate = (x) => (x == null ? '–' : pct(x, 1)), net = (x) => (x >= 0 ? '+' : '−') + money(Math.abs(x));
   return [
     h('p', { class: 'note' }, `Month ${t.now} of ${t.count} · due this month ${money(t.due)}`),
-    t.estimated ? h('p', { class: 'note' }, `Amounts you receive (≈) are estimated: ${t.assume.members} members${t.assume.membersDefault ? ' (the number of months)' : ''} × that month's due, less ${(t.assume.commission * 100).toFixed(2).replace(/\.?0+$/, '')}% commission${t.assume.commissionDefault ? ' (assumed; set it on Edit account)' : ''}. Enter the real amounts in the schedule when you have them.`) : null,
-    h('p', { class: 'note' }, t.now === t.count
+    t.estimated ? h('p', { class: 'note' }, `Amounts you receive (≈) are estimated: ${t.assume.members} members${t.assume.membersDefault ? ' (the number of months)' : ''} × that month's due, less the organiser's commission of ${money(t.assume.commissionAmount)} (${(t.assume.commission * 100).toFixed(2).replace(/\.?0+$/, '')}% of ${money(t.assume.value)}${t.assume.commissionDefault ? ', assumed; set it on Edit account' : ''}). Enter the real amounts in the schedule when you have them.`) : null,
+    h('p', { class: 'note' }, t.rows[t.now - 1].organiser
+      ? `The organiser takes the chit this month, so it is not available to you. You pay ${money(t.due)}.`
+      : t.now === t.count
       ? `This is the last month: you receive ${money(t.prize)}, ${rate(t.rateLast)} a year on what you paid in.`
       : `If taken this month you receive ${money(t.prize)}, which is ${net(t.netNow)} against the ${money(t.totalDue)} you pay in over the whole chit (the remaining dues are still paid). That is ${rate(t.rateNow)} a year, against ${rate(t.rateLast)} if you wait and take it in the last month (${money(t.lastPrize)}, the XIRR on the list).`),
     h('details', { open: true }, h('summary', null, 'Monthly schedule'), table([
       { label: 'Month', get: (r) => (r.now ? r.n + ' · now' : String(r.n)) }, { label: 'Date', get: (r) => dateStr(r.date) },
-      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => (r.est ? '≈ ' : '') + money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Return if taken (a year)', cls: 'r', get: (r) => rate(r.rate) },
+      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => (r.organiser ? 'organiser takes it' : (r.est ? '≈ ' : '') + money(r.prize)) }, { label: 'Net of all dues', cls: 'r', get: (r) => (r.organiser ? '–' : net(r.net)) }, { label: 'Return if taken (a year)', cls: 'r', get: (r) => rate(r.rate) },
     ], t.rows, { empty: '', rowClass: (r) => (r.now ? 'sch-now' : r.past ? 'sch-past' : '') })),
     h('p', { class: 'note' }, `Return if taken = (1 + ${rate(t.rateLast)}) × (that month's prize ÷ ${money(t.lastPrize)}) ^ (1 ÷ ${(t.years).toFixed(2)} years) − 1. The dues are the same whenever you take the chit, so only the prize changes; a smaller prize gives a smaller return, and the last month equals the XIRR on the list. Money received early is not assumed to earn anything elsewhere.`),
   ].filter(Boolean);
