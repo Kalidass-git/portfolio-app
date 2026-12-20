@@ -8,7 +8,9 @@
 //
 // A repayment is a bank credit in the same category with  claimFor: [{ id, amount }]  (the claims it pays off)
 // and  claimPrev  (the category the credit had before it was linked, or null when it was created here).
-// Both fields are optional, so older data files and the live data are untouched until you use the feature.
+// When more comes back than the claims it pays (bills combined, so the company repaid extra), the credit also carries
+// claimExtra (the part above the claims). The amount is never forced to match; the extra stays in "Claim back", not income.
+// All these fields are optional, so older data files and the live data are untouched until you use the feature.
 
 export const CLAIM_CAT = 'Claim back';
 const lc = (s) => (s || '').trim().toLowerCase();
@@ -59,7 +61,7 @@ export const claimPeople = (data) => [...new Set(claimRows(data).map((r) => r.fr
 /**
  * Record money coming back from `from`. Pays that person's open claims oldest first (or only `ids` when given).
  * Either creates a new bank credit ({ acct, date, amount }) or links an existing one ({ creditId }, whole amount).
- * Returns the allocation [{ id, amount }]. Throws when it is more than is owed.
+ * Returns the allocation [{ id, amount }]. More than is owed is allowed: the extra is kept on the credit as claimExtra.
  */
 export function applyRepayment(d, { from, amount, date, acct, creditId = null, ids = null }) {
   const own = claimRows(d).filter((r) => lc(r.from) === lc(from) && r.pending > 0.004 && (!ids || ids.includes(r.id)));
@@ -73,13 +75,13 @@ export function applyRepayment(d, { from, amount, date, acct, creditId = null, i
   }
   if (!(amount > 0)) throw new Error('Enter an amount above zero.');
   if (!own.length) throw new Error('Nothing is waiting to come back from ' + from + '.');
-  if (amount > owed + 0.004) throw new Error(`That is more than the ${owed} still due from ${from}.`);
   let left = amount; const alloc = [];
   for (const r of own) { if (left <= 0.004) break; const a = r2(Math.min(left, r.pending)); alloc.push({ id: r.id, amount: a }); left = r2(left - a); }
-  if (credit) { credit.claimPrev = credit.category || ''; credit.claimFor = alloc; credit.category = CLAIM_CAT; }
+  const extra = r2(left);
+  if (credit) { credit.claimPrev = credit.category || ''; credit.claimFor = alloc; credit.category = CLAIM_CAT; if (extra > 0.004) credit.claimExtra = extra; }
   else {
     const id = Math.max(0, ...d.ledger.map((e) => e.id || 0)) + 1;
-    d.ledger.push({ id, acct, date, desc: 'Received from ' + from, debit: 0, credit: amount, category: CLAIM_CAT, claimFor: alloc, claimPrev: null });
+    d.ledger.push({ id, acct, date, desc: 'Received from ' + from, debit: 0, credit: amount, category: CLAIM_CAT, claimFor: alloc, claimPrev: null, ...(extra > 0.004 ? { claimExtra: extra } : {}) });
   }
   return alloc;
 }
@@ -89,7 +91,7 @@ export function undoRepayment(d, creditId) {
   const c = d.ledger.find((e) => e.id === creditId);
   if (!c || !c.claimFor) return;
   if (c.claimPrev == null) d.ledger = d.ledger.filter((e) => e.id !== creditId);
-  else { c.category = c.claimPrev || 'Others'; delete c.claimFor; delete c.claimPrev; }
+  else { c.category = c.claimPrev || 'Others'; delete c.claimFor; delete c.claimPrev; delete c.claimExtra; }
 }
 
 /** Repayments (credits) with the people and claims they paid. */
@@ -97,7 +99,7 @@ export function repayments(data) {
   const claims = new Map(claimRows(data).map((r) => [r.id, r]));
   return (data.ledger || []).filter((e) => e.claimFor && e.claimFor.length).map((e) => {
     const parts = e.claimFor.map((a) => ({ ...a, claim: claims.get(a.id) })).filter((p) => p.claim);
-    return { id: e.id, date: e.date, acct: e.acct, amount: e.credit, from: parts[0] ? parts[0].claim.from : '', parts, linked: e.claimPrev != null };
+    return { id: e.id, date: e.date, acct: e.acct, amount: e.credit, extra: e.claimExtra || 0, from: parts[0] ? parts[0].claim.from : '', parts, linked: e.claimPrev != null };
   }).sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
@@ -132,7 +134,7 @@ export function purgeSettledClaims(d, before = null) {
   for (const e of d.ledger) {
     if (!e.claimFor) continue;
     e.claimFor = e.claimFor.filter((a) => live.has(a.id));
-    if (!e.claimFor.length) { delete e.claimFor; delete e.claimPrev; }
+    if (!e.claimFor.length) { delete e.claimFor; delete e.claimPrev; delete e.claimExtra; }
   }
   return gone.size;
 }

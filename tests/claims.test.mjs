@@ -26,7 +26,11 @@ CL.applyRepayment(d, { from: 'company', amount: 1500, date: '2026-11-01', acct: 
 s = CL.claimSummary(d); const co = s.people.find((p) => p.from === 'Company');
 ok(co.pending === 500 && co.claims.length === 1 && co.claims[0].id === 2, 'part payment settles Sep and part of Oct');
 ok(spent(d, '2026-11') === 0 && C.monthSummary(d, '2026-11').totalIncome === 0, 'the repayment is not income');
-threw = false; try { CL.applyRepayment(d, { from: 'Company', amount: 600, date: '2026-11-02', acct: 'a1' }); } catch (e) { threw = true; } ok(threw, 'more than owed is refused');
+{ const x = structuredClone(d); const a = CL.applyRepayment(x, { from: 'Company', amount: 600, date: '2026-11-02', acct: 'a1' });
+  const cr = x.ledger[x.ledger.length - 1];
+  ok(a.reduce((t, i) => t + i.amount, 0) === 500 && cr.credit === 600 && cr.claimExtra === 100, 'more than owed is accepted, the extra 100 is kept');
+  ok(CL.repayments(x)[0].extra === 100 && !CL.claimSummary(x).people.some((p) => p.from === 'Company') && C.monthSummary(x, '2026-11').totalIncome === 0, 'extra is listed and is not income');
+  CL.undoRepayment(x, cr.id); ok(CL.claimSummary(x).total === 7000 - 1500, 'undo of an extra repayment restores the dues'); }
 // link an existing bank credit
 d.ledger.push({ id: 20, acct: 'a1', date: '2026-11-05', desc: 'NEFT Ravi', category: 'Others', debit: 0, credit: 5000 });
 CL.applyRepayment(d, { from: 'Ravi', creditId: 20 });
