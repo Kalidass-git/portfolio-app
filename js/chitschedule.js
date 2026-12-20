@@ -95,20 +95,24 @@ export function returnIfLast(sv) {
   return xirr(flows);
 }
 /**
- * The yearly interest you pay for taking the chit in month k instead of waiting for the last month. The dues are the same either way, so the only difference is
- * prize k now against the last prize later: prize_k grown at this rate until the last month equals the last prize. null for the last month itself (nothing to wait for).
- * (A single XIRR over all the flows is not used here: when the chit is taken in a middle month it has several answers or none.)
+ * The yearly return if the chit is taken in month k. Every due is still paid until the chit ends, so taking it early means receiving a smaller prize
+ * and, from that month on, still paying. The usual XIRR over such flows has several answers or none for middle months, so this is a modified IRR (MIRR):
+ * all dues are brought back to the start and the prize is carried forward to the last month, both at the rate you would get by waiting for the last month
+ * (returnIfLast). Result: the last month gives exactly that rate, and every earlier month gives less, the smaller the prize the less.
  */
-export function earlyCost(sv, k) {
-  const rows = scheduleRows(sv);
-  if (!rows.length || !scheduleStart(sv) || k < 1 || k >= rows.length) return null;
-  const days = (toMs(monthDate(sv, rows.length)) - toMs(monthDate(sv, k))) / 86400000;
-  return days > 0 ? Math.pow(rows[rows.length - 1].prize / rows[k - 1].prize, 365 / days) - 1 : null;
+export function returnIfTaken(sv, k) {
+  const rows = scheduleRows(sv), base = returnIfLast(sv);
+  if (!rows.length || base == null || k < 1 || k > rows.length) return null;
+  const t0 = toMs(monthDate(sv, 1)), yrs = (n) => (toMs(monthDate(sv, n)) - t0) / 86400000 / 365, total = yrs(rows.length);
+  if (!(total > 0)) return null;
+  const pv = rows.reduce((a, r) => a + r.due / Math.pow(1 + base, yrs(r.n)), 0);
+  const fv = rows[k - 1].prize * Math.pow(1 + base, total - yrs(k));
+  return Math.pow(fv / pv, 1 / total) - 1;
 }
 /**
- * Everything the screens need: { rows: [{ n, date, due, prize, cost, net, now, past }], count, now, due, prize, rateNow, rateLast, totalDue, lastPrize, netNow }.
+ * Everything the screens need: { rows: [{ n, date, due, prize, rate, net, now, past }], count, now, due, prize, rateNow, rateLast, totalDue, lastPrize, netNow }.
  * `now` is the current month number kept inside 1..count (before the start it is 1, after the end the last month).
- * rateLast is the headline figure: the return if you wait and take the chit in the last month. rateNow (= rows[now].cost) is what taking it this month costs a year; null in the last month.
+ * rateLast is the headline figure: the return if you wait and take the chit in the last month. rateNow (= rows[now].rate) is the return if you take it this month.
  * net is the prize less everything you pay in over the whole chit.
  */
 export function scheduleTable(sv, asOf) {
@@ -116,7 +120,7 @@ export function scheduleTable(sv, asOf) {
   if (!rows.length || !scheduleStart(sv)) return null;
   const raw = monthNumber(sv, asOf.slice(0, 7)), now = Math.min(rows.length, Math.max(1, raw));
   const totalDue = rows.reduce((a, r) => a + r.due, 0);
-  const out = rows.map((r) => ({ n: r.n, date: monthDate(sv, r.n), due: r.due, prize: r.prize, cost: earlyCost(sv, r.n), net: r.prize - totalDue, now: r.n === now, past: r.n < raw }));
-  return { rows: out, count: rows.length, now, due: rows[now - 1].due, prize: rows[now - 1].prize, rateNow: out[now - 1].cost, rateLast: returnIfLast(sv),
+  const out = rows.map((r) => ({ n: r.n, date: monthDate(sv, r.n), due: r.due, prize: r.prize, rate: returnIfTaken(sv, r.n), net: r.prize - totalDue, now: r.n === now, past: r.n < raw }));
+  return { rows: out, count: rows.length, now, due: rows[now - 1].due, prize: rows[now - 1].prize, rateNow: out[now - 1].rate, rateLast: returnIfLast(sv),
     totalDue, lastPrize: rows[rows.length - 1].prize, netNow: out[now - 1].net };
 }

@@ -59,7 +59,7 @@ ok(CS.parseSchedule(CS.scheduleText(rows)).length === 20, 'text round trip');
   ok(throws('05-12-2026 100 200\n05-02-2027 100 200') && throws('05-12-2026 100 200\n20-12-2026 100 200') && throws('05-12-2026 100 200\n2 100 200') && throws('31-13-2026 100 200'), 'gaps, same month, mixed and bad dates are refused');
   const dv = { id: 'x', name: 'x', type: 'Chit', depositDate: r.firstDate, entries: [], schedule: r.rows };
   const tt = CS.scheduleTable(dv, '2026-12-20'); ok(tt.now === 1 && tt.due === 35500 && tt.lastPrize === 970000, 'table from dated rows');
-  console.log('dated chit: return if taken in the last month %', (tt.rateLast * 100).toFixed(2), '· cost of taking month 1 %', (tt.rateNow * 100).toFixed(2)); }
+  console.log('dated chit: return if taken in the last month %', (tt.rateLast * 100).toFixed(2), '· if taken in month 1 %', (tt.rateNow * 100).toFixed(2)); }
 const sv = { id: 'sv1', name: '5L_Test', type: 'Chit', holder: 'A', rate: 0.08, depositDate: '2026-06-05', entries: [{ date: '2026-06-05', amount: 17750 }], schedule: rows };
 ok(CS.monthDate(sv, 1) === '2026-06-05' && CS.monthDate(sv, 20) === '2028-01-05' && CS.scheduleEnd(sv) === '2028-01-05', 'month dates and end');
 ok(CS.scheduleDue(sv, '2026-06') === 17750 && CS.scheduleDue(sv, '2026-12') === 20450 && CS.scheduleDue(sv, '2028-01') === 25000 && CS.scheduleDue(sv, '2028-02') === 0 && CS.scheduleDue(sv, '2026-05') === 0, 'due by calendar month');
@@ -67,11 +67,12 @@ const t = CS.scheduleTable(sv, '2026-12-20');
 ok(t.now === 7 && t.due === 20450 && t.prize === 394000 && t.count === 20, 'current month 7 in December');
 ok(t.totalDue === 432350 && t.lastPrize === 485000, 'totals');
 const last = t.rateLast, now = t.rateNow;
-console.log('return if taken last month %', (last * 100).toFixed(2), '· cost if taken in month 7 %', (now * 100).toFixed(2), '· month 1 %', (t.rows[0].cost * 100).toFixed(2));
+console.log('return if taken last month %', (last * 100).toFixed(2), '· month 7 %', (now * 100).toFixed(2), '· month 1 %', (t.rows[0].rate * 100).toFixed(2));
 ok(last > 0.14 && last < 0.18, 'last-month return about 16% a year (432,350 paid in over 20 months, 485,000 back)');
-ok(Math.abs(CS.earlyCost(sv, 8) - (485000 / 401000 - 1)) < 1e-9, 'month 8: 401000 now against 485000 exactly a year later = 20.95%');
-ok(Math.abs(now - (Math.pow(485000 / 394000, 365 / 396) - 1)) < 1e-9, 'month 7 cost uses the real days to the last month');
-ok(t.rows[19].cost === null && t.rateNow !== null && t.rows.slice(0, 19).every((r) => r.cost > 0), 'cost exists for every month before the last');
+ok(Math.abs(t.rows[19].rate - last) < 1e-9, 'the last row equals the headline XIRR');
+ok(t.rows.slice(0, 17).every((r, i, a) => i === 0 || r.rate > a[i - 1].rate) && t.rows[0].rate < now && now < last, 'an earlier month gives a smaller return (months 1 to 17 rise one by one)');
+ok(t.rows[0].rate > 0.05 && t.rows[0].rate < 0.11, 'month 1 is well under the last-month return');
+ok(t.rows.every((r) => r.rate != null), 'every month has a figure');
 ok(t.netNow === 394000 - 432350 && t.rows[19].net === 485000 - 432350, 'net against all dues');
 // the same number from an independent calculation (monthly IRR compounded)
 { let lo = -0.5, hi = 0.5; const f = (r) => rows.reduce((a, x) => a - x.due / Math.pow(1 + r, x.n - 1), 0) + 485000 / Math.pow(1 + r, 19);

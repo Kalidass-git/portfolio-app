@@ -594,7 +594,7 @@ function holdingSummary(title, list, asOf) {
     stat('Interest earned so far', h('span', { class: posNeg(sm.interest) }, money(sm.interest)), pf ? `${money(sm.credited)} credited · ${money(sm.accruing)} accruing` : (gainPct != null ? pct(gainPct, 1) + ' on what you paid · at the assumed rate' : 'at the assumed rate')),
     pf ? stat('Interest in a year', money(sm.yearly), 'at today’s balance and rate') : null);
 }
-const xirrCell = (s) => (s.xirr == null ? h('span', { class: 'muted' }, '–') : h('span', { class: posNeg(s.xirr), title: s.xirrKind !== 'estimate' ? 'Actual, from the closing amount' : s.xirrBasis === 'schedule' ? `Estimate from the monthly schedule, taking the chit in its last month. Taking it this month (month ${s.xirrNowMonth}) would cost ${s.xirrNow == null ? '– (last month)' : pct(s.xirrNow, 1) + ' a year'}` : s.xirrBasis === 'rate' ? 'Estimate: the assumed yearly rate (no expected payout entered)' : 'Estimate from your expected payout' }, (s.xirrKind === 'estimate' ? '≈ ' : '') + pct(s.xirr, 1)));
+const xirrCell = (s) => (s.xirr == null ? h('span', { class: 'muted' }, '–') : h('span', { class: posNeg(s.xirr), title: s.xirrKind !== 'estimate' ? 'Actual, from the closing amount' : s.xirrBasis === 'schedule' ? `Estimate from the monthly schedule, taking the chit in its last month. Taking it this month (month ${s.xirrNowMonth}) would return ${s.xirrNow == null ? '–' : pct(s.xirrNow, 1) + ' a year'}` : s.xirrBasis === 'rate' ? 'Estimate: the assumed yearly rate (no expected payout entered)' : 'Estimate from your expected payout' }, (s.xirrKind === 'estimate' ? '≈ ' : '') + pct(s.xirr, 1)));
 function closeSaving(sv) {
   const paid = C.savingPrincipal(sv);
   closeForm({
@@ -665,14 +665,14 @@ function scheduleBlock(cur) {
   const rate = (x) => (x == null ? '–' : pct(x, 1)), net = (x) => (x >= 0 ? '+' : '−') + money(Math.abs(x));
   return [
     h('p', { class: 'note' }, `Month ${t.now} of ${t.count} · due this month ${money(t.due)}`),
-    h('p', { class: 'note' }, t.rateNow == null
-      ? `This is the last month: you receive ${money(t.prize)}.`
-      : `If taken this month you receive ${money(t.prize)}, which is ${net(t.netNow)} against the ${money(t.totalDue)} paid in over the whole chit. Getting it early costs about ${rate(t.rateNow)} a year compared with waiting.`),
-    h('p', { class: 'note' }, `If taken in the last month you receive ${money(t.lastPrize)} for ${money(t.totalDue)} paid in: ${rate(t.rateLast)} a year (the XIRR on the list). Dues are the same whenever you take it, so an early month is a cost, not a return.`),
-    h('details', null, h('summary', null, 'Monthly schedule'), table([
+    h('p', { class: 'note' }, t.now === t.count
+      ? `This is the last month: you receive ${money(t.prize)}, ${rate(t.rateLast)} a year on what you paid in.`
+      : `If taken this month you receive ${money(t.prize)}, which is ${net(t.netNow)} against the ${money(t.totalDue)} you pay in over the whole chit (the remaining dues are still paid). That is ${rate(t.rateNow)} a year, against ${rate(t.rateLast)} if you wait and take it in the last month (${money(t.lastPrize)}, the XIRR on the list).`),
+    h('details', { open: true }, h('summary', null, 'Monthly schedule'), table([
       { label: 'Month', get: (r) => (r.now ? r.n + ' · now' : String(r.n)) }, { label: 'Date', get: (r) => dateStr(r.date) },
-      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Cost if taken (a year)', cls: 'r', get: (r) => rate(r.cost) },
-    ], t.rows, { empty: '' })),
+      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Return if taken (a year)', cls: 'r', get: (r) => rate(r.rate) },
+    ], t.rows, { empty: '', rowClass: (r) => (r.now ? 'sch-now' : r.past ? 'sch-past' : '') })),
+    h('p', { class: 'note' }, 'Return if taken: the dues are paid every month until the last one however early you take the chit, so an early month gives a smaller return. It is worked out with both the dues and the prize at the last-month rate, so the last row equals the XIRR on the list.'),
   ];
 }
 function openSaving(row) {

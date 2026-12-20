@@ -315,7 +315,7 @@ export function savingXirr(sv, asOf) {
   if (!ents.length) return {};
   const flows = ents.map((e) => ({ t: toMs(e.date), amount: -e.amount }));
   if (sv.closed) { const x = xirr(flows.concat([{ t: toMs(sv.closed.date), amount: sv.closed.amount }])); return { xirr: x, xirrKind: 'actual' }; }
-  // a chit with a schedule: the return if it is taken in the last month; xirrNow is what taking it this month would cost a year (null in the last month)
+  // a chit with a schedule: the return if it is taken in the last month; xirrNow is the return if it were taken this month
   const tb = scheduleTable(sv, asOf);
   if (tb && tb.rateLast != null) return { xirr: tb.rateLast, xirrKind: 'estimate', xirrBasis: 'schedule', xirrNow: tb.rateNow, xirrNowMonth: tb.now };
   const endD = savingEnd(sv);
