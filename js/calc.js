@@ -5,6 +5,7 @@ import { kindOf, poolNames } from './categories.js';
 import { liveParity } from './goldlive.js';
 import { budgetFor } from './budget.js';
 import { modelFlows } from './epf.js';
+import { scheduleRows, scheduleEnd, scheduleTable } from './chitschedule.js';
 import { buildEquity, buildFunds, xirrFor, fundKey, flowsFor, symKey } from './trades.js';
 export const DAY = 86400000;
 export const toMs = (s) => (s ? Date.parse(s + 'T00:00:00Z') : NaN);
@@ -273,7 +274,8 @@ export function savingEnd(sv) {
   if (sv.maturityDate) return sv.maturityDate;
   const ents = (sv.entries || []).filter((e) => e.amount > 0 && e.date).map((e) => e.date).sort();
   const m = tenureMonths(sv);
-  return ents.length && m ? addMonths(ents[0], m - 1) : null;
+  if (ents.length && m) return addMonths(ents[0], m - 1);
+  return scheduleEnd(sv);   // a chit with a schedule ends in its last month
 }
 /**
  * The instalments still to be paid: one a month after the last payment up to the end date (or the tenure when there is no end date).
@@ -296,6 +298,8 @@ export function remainingInstalments(sv) {
 export function savingMaturity(sv) {
   const paid = savingPrincipal(sv);
   if (sv.payout > 0) return { amount: sv.payout, kind: 'entered' };
+  const sch = scheduleRows(sv);
+  if (sch.length) return { amount: sch[sch.length - 1].prize, kind: 'entered' };   // taken in the last month
   const ents = (sv.entries || []).filter((e) => e.amount > 0 && e.date);
   const endD = savingEnd(sv);
   if (endD && ents.length && sv.rate > 0 && sv.type !== 'EPF' && sv.type !== 'PPF') {
@@ -311,6 +315,9 @@ export function savingXirr(sv, asOf) {
   if (!ents.length) return {};
   const flows = ents.map((e) => ({ t: toMs(e.date), amount: -e.amount }));
   if (sv.closed) { const x = xirr(flows.concat([{ t: toMs(sv.closed.date), amount: sv.closed.amount }])); return { xirr: x, xirrKind: 'actual' }; }
+  // a chit with a schedule: the return if it is taken in the last month; xirrNow is what taking it this month would cost a year (null in the last month)
+  const tb = scheduleTable(sv, asOf);
+  if (tb && tb.rateLast != null) return { xirr: tb.rateLast, xirrKind: 'estimate', xirrBasis: 'schedule', xirrNow: tb.rateNow, xirrNowMonth: tb.now };
   const endD = savingEnd(sv);
   if (sv.payout > 0 && endD) {
     const f = flows.concat(remainingInstalments(sv).map((r) => ({ t: toMs(r.date), amount: -r.amount })));

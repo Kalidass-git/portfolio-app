@@ -150,6 +150,15 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.43.0 – Chit monthly schedule
+Savings → Chits → add or edit a chit: new optional box **Monthly schedule**. Paste one line per month: month number, amount due, amount you receive if you take the chit that month (the Tamil month words and commas in amounts are fine; a heading line is skipped). The start date is month 1.
+With a schedule:
+- **Due each month** (Home pending chits, Chits due this month, Chits due next month) is read from the schedule, not typed each month. Next month's card is exact instead of an average.
+- **XIRR** on the list is the return if you wait and take the chit in the last month, from the dues and the last amount received. Hover the figure for the cost of taking it this month.
+- **Tap the chit**: shows month X of N, the due, what you receive this month, how that compares with all you pay in, and what taking it this month costs a year compared with waiting. The whole table is folded under Monthly schedule with the cost for every month.
+- The chit's length and end date come from the schedule when no tenure or maturity date is entered. Closing a chit still uses the real amount for its actual XIRR.
+Why "cost", not a plain XIRR, for an early month: the dues are the same whenever you take the chit, so taking month k instead of the last month is the same as getting prize k now in place of the last prize later. That rate always has one answer. A single XIRR over all flows has several answers or none for middle months (checked on your table). Without a schedule everything works as before; the new field `schedule` is optional.
+
 ## Release 9.42.0 – Company repays more than the claim
 In Claims & dues, Money received no longer has to match what is due. If a company repays more than the bills you claimed (for example you paid 3,000, combined bills, and 4,000 came back), the oldest claims are settled first and the rest is kept on that bank entry as "extra". It stays in the Claim back category, so it is not counted as income or spending, and the history line shows "incl. ₹1,000 extra". Undo removes the extra too. Linking an existing bank credit works the same way. No stored data changes; the new field `claimExtra` is optional.
 

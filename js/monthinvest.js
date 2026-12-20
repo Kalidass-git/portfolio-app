@@ -10,6 +10,7 @@ import { investedByMonth, actualOf } from './actuals.js';
 import { simulate, classOf, baseline } from './projector.js';
 import { livePlan, fallbackA } from './planner.js';
 import { monthKey, addMonths } from './calc.js';
+import { scheduleRows, scheduleDue } from './chitschedule.js';
 import { allocate, hasRules, modeOf, priorityOf } from './allocation.js';
 
 const sum = (a, f = (x) => x) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
@@ -79,6 +80,7 @@ export const goldChitMonths = (data) => { const n = Number(data && data.settings
 export function chitMonths(c, kind, goldDefault = GOLD_CHIT_MONTHS) {
   if (kind === 'gold') return Number(c.months) > 0 ? Number(c.months) : goldDefault;
   if (c.tenure > 0) return Math.round(c.tenure * (c.tenureType === 'Years' ? 12 : c.tenureType === 'Days' ? 1 / 30.4 : 1));
+  const sl = scheduleRows(c).length; if (sl) return sl;
   const a = c.startDate || c.depositDate;
   if (a && c.maturityDate) return Math.max(1, monthsBetween(a.slice(0, 7), c.maturityDate.slice(0, 7)) + 1);
   return Number(c.chitMonths) > 0 ? Number(c.chitMonths) : 0;
@@ -118,7 +120,8 @@ export function chitPending(data, cur) {
     if (ended || finished) return;
     // Only what is payable this month: the monthly amount set on the chit. Last month's payment is not carried over (chit amounts change every month),
     // so a chit with no amount set and nothing paid yet this month reserves nothing.
-    const amount = Number(c.monthly) > 0 ? Number(c.monthly) : 0;
+    // A chit with a schedule owes what the schedule says for this month.
+    const amount = scheduleDue(c, cur) > 0 ? scheduleDue(c, cur) : Number(c.monthly) > 0 ? Number(c.monthly) : 0;
     if (!(amount > 0) && !(now > 0)) return;
     rows.push({ name: c.name, kind, last: amount, lastMonth: last, paid: now, done: now > 0, pending: now > 0 ? 0 : amount, count, duration: dur });
   };
@@ -141,6 +144,7 @@ export function chitCards(data, cur) {
   const thisMonth = mine.map((r) => ({ name: r.name, org: orgOf.get(r.name) || 'Other', due: r.pending, paid: r.paid, expected: r.paid > 0 ? r.paid : r.pending }));
   const proj = [];
   for (const c of (data.savings || []).filter((x) => x.type === 'Chit' && !x.closed)) {
+    if (scheduleRows(c).length) { const sd = scheduleDue(c, next); if (sd > 0) proj.push({ name: c.name, org: chitOrganiser(c), amount: sd, basis: 0 }); continue; }   // the schedule gives next month's amount exactly
     const by = new Map();
     for (const e of c.entries || []) if (e.amount > 0 && e.date) by.set(e.date.slice(0, 7), (by.get(e.date.slice(0, 7)) || 0) + e.amount);
     const months = [...by.keys()].filter((m) => m <= cur).sort();

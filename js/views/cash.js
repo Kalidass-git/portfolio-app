@@ -12,6 +12,7 @@ import { sortFilterBar } from '../mobilebar.js';
 import { monthGroups } from '../ui.js';
 import { openSummary, closedSummary } from '../savingsummary.js';
 import * as CL from '../claims.js';
+import * as CS from '../chitschedule.js';
 import * as OW from '../owes.js';
 import { NEEDS, NEED_KEYS } from '../needs.js';
 
@@ -463,7 +464,7 @@ function savingForm(sv) {
   const { data } = S;
   const autoEnd = (input, inputs) => { const d = C.maturityFromTenure(inputs.depositDate.value, inputs.tenure.value, inputs.tenureUnit.value); if (d) inputs.maturityDate.value = d; };
   formDialog({
-    title: isNew ? 'Add savings account' : 'Edit ' + sv.name, value: sv ? { ...sv, tenureUnit: sv.tenureType } : { type: 'Chit', compound: 'Monthly', tenureUnit: 'Months', holder: 'Kalidass' },
+    title: isNew ? 'Add savings account' : 'Edit ' + sv.name, value: sv ? { ...sv, tenureUnit: sv.tenureType, scheduleText: CS.scheduleText(sv.schedule) } : { type: 'Chit', compound: 'Monthly', tenureUnit: 'Months', holder: 'Kalidass' },
     fields: [
       { key: 'name', label: 'Name', required: true },
       { key: 'type', label: 'Type', type: 'select', options: [...typeList(data).map((t) => ({ value: t, label: t })), { value: NEWTYPE, label: '+ New type…' }] },
@@ -474,18 +475,28 @@ function savingForm(sv) {
       { key: 'depositDate', label: 'Start date', type: 'date', onInput: autoEnd }, { key: 'maturityDate', label: 'Maturity date', type: 'date' },
       { key: 'tenure', label: 'Tenure', type: 'number', half: true, onInput: autoEnd, hint: 'For a chit, Home stops counting it as a pending payment once this many months of payments are in.' }, { key: 'tenureUnit', label: 'Tenure unit', type: 'select', options: ['Months', 'Years', 'Days'], half: true, onInput: autoEnd },
       { key: 'payout', label: 'Expected payout at the end (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'The amount you expect to receive. Leave it empty to project it from the assumed yearly rate. It gives an estimated XIRR while the chit runs. Close the chit with the real amount to get the actual XIRR.' },
-      { key: 'monthly', label: 'Payable this month (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you have to pay into it this month. Home keeps this amount aside until you pay it. Chit amounts change every month, so update it each month; leave it empty to keep nothing aside.' },
+      { key: 'monthly', label: 'Payable this month (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you have to pay into it this month (not needed when a monthly schedule is entered below). Home keeps this amount aside until you pay it. Chit amounts change every month, so update it each month; leave it empty to keep nothing aside.' },
       { key: 'nextPayment', label: 'Monthly payment for the remaining months (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you expect to pay each month from now to the end. Used for the estimated XIRR and the projected payout. Leave empty to assume the average paid so far.' },
+      { key: 'scheduleText', label: 'Monthly schedule (optional)', type: 'textarea', showIf: (v) => v.type === 'Chit',
+        hint: 'For a chit with fixed amounts. One line per month: month number, amount due, amount you receive if you take the chit that month. Paste it as it is (for example “1  17750  340000”). The start date above is month 1. When filled, the amount due each month, the estimated XIRR (chit taken in the last month) and the rate if taken this month all come from it.' },
       { key: 'desc', label: 'Notes / who to contact', type: 'textarea' },
     ],
-    onSave: (v) => mutate((d) => {
-      const rec = { ...v }; rec.tenureType = rec.tenureUnit; delete rec.tenureUnit;
+    onSave: (v) => {
+      let sched = [];
+      if (v.type === 'Chit') {
+        try { sched = CS.parseSchedule(v.scheduleText); } catch (e) { toast(e.message, 'bad'); return false; }
+        if (sched.length && !v.depositDate && !(sv && (sv.entries || []).length)) { toast('Enter the start date first: it is month 1 of the schedule.', 'bad'); return false; }
+      }
+      mutate((d) => {
+      const rec = { ...v }; rec.tenureType = rec.tenureUnit; delete rec.tenureUnit; delete rec.scheduleText;
+      if (sched.length) rec.schedule = sched; else delete rec.schedule;
       if (rec.type === NEWTYPE) { rec.type = rec.newType; d.savingTypes = [...new Set([...(d.savingTypes || []), rec.type])]; }
       delete rec.newType;
       const blank = (k) => !(Number(rec[k]) > 0); const clear = ['payout', 'nextPayment', 'monthly'].filter(blank); clear.forEach((k) => delete rec[k]);
       rec.organiser = String(rec.organiser || '').trim(); if (!rec.organiser) delete rec.organiser;
-      if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; }
-    }),
+      if (isNew) d.savings.push({ id: nextId('sv', d.savings), entries: [], compound: 'Monthly', ...rec }); else { const t = d.savings.find((x) => x.id === sv.id); Object.assign(t, rec); clear.forEach((k) => delete t[k]); if (!rec.organiser) delete t.organiser; if (!sched.length) delete t.schedule; }
+      });
+    },
     onDelete: isNew ? null : () => mutate((d) => { d.savings = d.savings.filter((x) => x.id !== sv.id); }),
     deleteMessage: 'Delete this account and all its entries? Use “Close it” instead to keep a history.',
   });
@@ -566,7 +577,7 @@ export function savingsTab(only) {
           updView,
         ] }, onRow: openSaving, empty: 'No accounts of this kind.' }),
       canEdit() ? [btn('Add savings account', () => savingForm())] : null));
-    if (title === 'Chits') wrap.append(h('p', { class: 'note' }, 'For a running chit the XIRR (marked ≈) is an estimate: it uses the “Expected payout” if you entered one, otherwise the assumed yearly rate. When the chit ends, press “Close it”, enter the date you received the money and the amount you actually got after commission, and the real XIRR appears here and under Closed.'));
+    if (title === 'Chits') wrap.append(h('p', { class: 'note' }, 'For a running chit the XIRR (marked ≈) is an estimate: it uses the “Expected payout” if you entered one, otherwise the assumed yearly rate. A chit with a monthly schedule uses it instead: its XIRR is the return if taken in the last month. When the chit ends, press “Close it”, enter the date you received the money and the amount you actually got after commission, and the real XIRR appears here and under Closed.'));
   }
   return wrap;
 }
@@ -579,7 +590,7 @@ function holdingSummary(title, list, asOf) {
     stat('Interest earned so far', h('span', { class: posNeg(sm.interest) }, money(sm.interest)), pf ? `${money(sm.credited)} credited · ${money(sm.accruing)} accruing` : (gainPct != null ? pct(gainPct, 1) + ' on what you paid · at the assumed rate' : 'at the assumed rate')),
     pf ? stat('Interest in a year', money(sm.yearly), 'at today’s balance and rate') : null);
 }
-const xirrCell = (s) => (s.xirr == null ? h('span', { class: 'muted' }, '–') : h('span', { class: posNeg(s.xirr), title: s.xirrKind !== 'estimate' ? 'Actual, from the closing amount' : s.xirrBasis === 'rate' ? 'Estimate: the assumed yearly rate (no expected payout entered)' : 'Estimate from your expected payout' }, (s.xirrKind === 'estimate' ? '≈ ' : '') + pct(s.xirr, 1)));
+const xirrCell = (s) => (s.xirr == null ? h('span', { class: 'muted' }, '–') : h('span', { class: posNeg(s.xirr), title: s.xirrKind !== 'estimate' ? 'Actual, from the closing amount' : s.xirrBasis === 'schedule' ? `Estimate from the monthly schedule, taking the chit in its last month. Taking it this month (month ${s.xirrNowMonth}) would cost ${s.xirrNow == null ? '– (last month)' : pct(s.xirrNow, 1) + ' a year'}` : s.xirrBasis === 'rate' ? 'Estimate: the assumed yearly rate (no expected payout entered)' : 'Estimate from your expected payout' }, (s.xirrKind === 'estimate' ? '≈ ' : '') + pct(s.xirr, 1)));
 function closeSaving(sv) {
   const paid = C.savingPrincipal(sv);
   closeForm({
@@ -643,13 +654,31 @@ function openClosed(row) {
     { label: 'Close', onclick: (c) => c() },
   ] : [{ label: 'Close', onclick: (c) => c() }]);
 }
+/** A chit with a monthly schedule: this month's due, the rate if taken now and in the last month, and the whole table (folded). */
+function scheduleBlock(cur) {
+  const t = CS.scheduleTable(cur, S.all.asOf);
+  if (!t) return [];
+  const rate = (x) => (x == null ? '–' : pct(x, 1)), net = (x) => (x >= 0 ? '+' : '−') + money(Math.abs(x));
+  return [
+    h('p', { class: 'note' }, `Month ${t.now} of ${t.count} · due this month ${money(t.due)}`),
+    h('p', { class: 'note' }, t.rateNow == null
+      ? `This is the last month: you receive ${money(t.prize)}.`
+      : `If taken this month you receive ${money(t.prize)}, which is ${net(t.netNow)} against the ${money(t.totalDue)} paid in over the whole chit. Getting it early costs about ${rate(t.rateNow)} a year compared with waiting.`),
+    h('p', { class: 'note' }, `If taken in the last month you receive ${money(t.lastPrize)} for ${money(t.totalDue)} paid in: ${rate(t.rateLast)} a year (the XIRR on the list). Dues are the same whenever you take it, so an early month is a cost, not a return.`),
+    h('details', null, h('summary', null, 'Monthly schedule'), table([
+      { label: 'Month', get: (r) => (r.now ? r.n + ' · now' : String(r.n)) }, { label: 'Date', get: (r) => dateStr(r.date) },
+      { label: 'Due', cls: 'r', get: (r) => money(r.due) }, { label: 'You receive', cls: 'r', get: (r) => money(r.prize) }, { label: 'Net of all dues', cls: 'r', get: (r) => net(r.net) }, { label: 'Cost if taken (a year)', cls: 'r', get: (r) => rate(r.cost) },
+    ], t.rows, { empty: '' })),
+  ];
+}
 function openSaving(row) {
   const sv = S.data.savings.find((s) => s.id === row.id);
   const isEpf = sv.type === 'EPF';
-  const list = h('div'), note = h('p', { class: 'note' });
+  const list = h('div'), note = h('p', { class: 'note' }), sched = h('div');
   const draw = () => {
     const cur = S.data.savings.find((s) => s.id === sv.id);
     if (!cur) return;
+    sched.replaceChildren(...scheduleBlock(cur));
     note.textContent = `${cur.type} · ${cur.holder} · balance ${money(C.savingPrincipal(cur))}` + (cur.updatedAt ? ` · last updated ${updatedOn(cur.updatedAt)} (${agoText(cur.updatedAt).toLowerCase()})` : '');
     list.replaceChildren(table(
       isEpf ? [
@@ -666,7 +695,7 @@ function openSaving(row) {
     ...(sv.type !== 'EPF' && sv.type !== 'PPF' ? [{ label: 'Close it', onclick: (c) => { c(); closeSaving(S.data.savings.find((s) => s.id === sv.id)); } }] : []),
     { label: 'Add entry', class: 'primary', onclick: () => entryForm(S.data.savings.find((s) => s.id === sv.id)) },   // the list stays open and updates when the entry is saved
   ] : [];
-  dialog(sv.name, h('div', null, note, sv.desc ? h('p', null, sv.desc) : null, list), acts);
+  dialog(sv.name, h('div', null, note, sv.desc ? h('p', null, sv.desc) : null, sched, list), acts);
   // an entry added or edited from this list (or anywhere else) shows up here and in the balance at once, without closing and reopening
   const off = subscribe(() => { if (!note.isConnected) { off(); return; } draw(); });
 }
