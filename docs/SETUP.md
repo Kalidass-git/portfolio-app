@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.44.0 – Chit schedule: amount received is optional
+In the Monthly schedule you can leave the third number off (month or date, then the amount due only). The amount you would receive in each month is then estimated as members × that month's due, less the commission, and shown with ≈. Two new optional boxes appear under the schedule: **Chit members** (empty = the number of months) and **Commission paid (%)** (empty = 5%, a commission of 0 is respected). The detail view says what was assumed. Either every line has the amount received or none does. Return, XIRR and dues work as before, and a chit with a schedule shows its estimated XIRR even before the first payment is entered. Fields `members` and `commission` are optional; nothing stored changes.
+
 ## Release 9.43.3 – Chit schedule: a return you can check by hand
 The previous return per month assumed money received early earns the last-month rate elsewhere. On a real schedule that put month 18 above month 20. It is replaced by one plain rule: return if taken in month k = (1 + return if taken in the last month) × (prize k ÷ last prize) ^ (1 ÷ years of the chit) − 1. The dues are the same whenever you take the chit, so only the prize changes; early money is not assumed to earn anything. The last month equals the XIRR on the list and every earlier month is lower, one by one (sample: −7.1% in month 1, 2.0% in month 7, 16.3% in month 20). The formula is printed under the schedule.
 
