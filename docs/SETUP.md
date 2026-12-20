@@ -150,6 +150,9 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.43.1 – Chit schedule: paste with dates
+The Monthly schedule box also accepts rows that start with the due date instead of a month number (for example `05-12-2026  35500  680000`, day-month-year, tabs or spaces). The months are numbered 1, 2, 3 in date order, and they must follow one another with none missing. If the start date is empty, the first date becomes the start date; if it is set to a different month, you are told. Before this, a dated line was read as month 5 and refused as "entered twice".
+
 ## Release 9.43.0 – Chit monthly schedule
 Savings → Chits → add or edit a chit: new optional box **Monthly schedule**. Paste one line per month: month number, amount due, amount you receive if you take the chit that month (the Tamil month words and commas in amounts are fine; a heading line is skipped). The start date is month 1.
 With a schedule:

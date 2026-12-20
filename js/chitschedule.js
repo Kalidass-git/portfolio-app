@@ -5,17 +5,33 @@ import { addMonths, toMs, xirr } from './calc.js';
 
 const NUM = /\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
 
+const DATE_AT_START = /^\s*(?:(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})|(\d{4})-(\d{2})-(\d{2}))(?=\s|,|$)/;
+const pad = (n) => String(n).padStart(2, '0');
 /**
- * Read a pasted table. One row per line: month number, amount due, amount received. Any words around the numbers
- * (for example "1வது" or "5th") and commas inside amounts are fine. Lines with no numbers or just one (a heading such as "5 lakh chit") are skipped.
- * Returns [{ n, due, prize }] sorted by month; throws a short message when a row is unclear or a month is missing.
+ * Read a pasted table. One row per line, in either form:
+ *   month number, amount due, amount received   (1  17750  340000)
+ *   date, amount due, amount received           (05-12-2026  35500  680000; day-month-year, or year-month-day)
+ * With dates the months are numbered 1, 2, 3... in date order and must follow one another. Words around the numbers (for example "1வது")
+ * and commas inside amounts are fine. Lines with no numbers or just one (a heading such as "5 lakh chit") are skipped.
+ * Returns { rows: [{ n, due, prize }], firstDate } (firstDate is the first row's date when dates were pasted, else null). Throws a short message when a row is unclear.
  */
-export function parseSchedule(text) {
-  const rows = [];
+export function parseScheduleFull(text) {
+  const rows = [], dated = [];
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const nums = (line.match(NUM) || []).map((s) => Number(s.replace(/,/g, '')));
+    const m = line.match(DATE_AT_START);
+    const rest = m ? line.slice(m[0].length) : line;
+    const nums = (rest.match(NUM) || []).map((s) => Number(s.replace(/,/g, '')));
+    if (m) {
+      if (nums.length < 2) throw new Error(`“${line}” needs the date, amount due and amount received.`);
+      const iso = m[4] ? `${m[4]}-${m[5]}-${m[6]}` : `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+      if (Number.isNaN(Date.parse(iso + 'T00:00:00Z')) || Number(iso.slice(5, 7)) > 12) throw new Error(`“${line}”: the date looks wrong (use day-month-year).`);
+      const [due, prize] = nums;
+      if (!(due > 0) || !(prize > 0)) throw new Error(`“${line}”: amounts must be above zero.`);
+      dated.push({ date: iso, due, prize });
+      continue;
+    }
     if (nums.length < 2) continue;
     if (nums.length === 2) throw new Error(`“${line}” needs three numbers: month, amount due, amount received.`);
     const [n, due, prize] = nums;
@@ -24,10 +40,22 @@ export function parseSchedule(text) {
     if (rows.some((r) => r.n === n)) throw new Error(`Month ${n} is entered twice.`);
     rows.push({ n, due, prize });
   }
+  if (dated.length && rows.length) throw new Error('Some lines start with a date and some with a month number. Use one kind.');
+  if (dated.length) {
+    dated.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const ym = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+    dated.forEach((r, i) => {
+      if (i && ym(r.date) === ym(dated[i - 1].date)) throw new Error(`Two lines fall in the same month (${r.date.slice(8, 10)}-${r.date.slice(5, 7)}-${r.date.slice(0, 4)}).`);
+      if (i && ym(r.date) !== ym(dated[i - 1].date) + 1) throw new Error(`A month is missing before ${r.date.slice(8, 10)}-${r.date.slice(5, 7)}-${r.date.slice(0, 4)}.`);
+      rows.push({ n: i + 1, due: r.due, prize: r.prize });
+    });
+    return { rows, firstDate: dated[0].date };
+  }
   rows.sort((a, b) => a.n - b.n);
   rows.forEach((r, i) => { if (r.n !== i + 1) throw new Error(`Month ${i + 1} is missing.`); });
-  return rows;
+  return { rows, firstDate: null };
 }
+export const parseSchedule = (text) => parseScheduleFull(text).rows;
 /** The rows as text for the edit box. */
 export const scheduleText = (rows) => (rows || []).map((r) => `${r.n}\t${r.due}\t${r.prize}`).join('\n');
 
