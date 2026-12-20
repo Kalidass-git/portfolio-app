@@ -32,6 +32,34 @@ ok(throws('1 100') && throws('1 100 200\n3 100 200') && throws('1 100 200\n1 100
 ok(CS.parseSchedule('').length === 0, 'empty is fine');
 ok(CS.parseSchedule(CS.scheduleText(rows)).length === 20, 'text round trip');
 
+// pasted with dates instead of month numbers (day-month-year)
+{ const D = `05-12-2026\t35500\t680000
+05-01-2027\t36500\t700000
+05-02-2027\t37500\t720000
+05-03-2027\t38500\t740000
+05-04-2027\t39500\t760000
+05-05-2027\t40200\t774000
+05-06-2027\t40900\t788000
+05-07-2027\t41600\t802000
+05-08-2027\t42300\t816000
+05-09-2027\t43000\t830000
+05-10-2027\t43700\t844000
+05-11-2027\t44400\t858000
+05-12-2027\t45100\t872000
+05-01-2028\t45800\t886000
+05-02-2028\t46500\t900000
+05-03-2028\t47200\t914000
+05-04-2028\t48000\t930000
+05-05-2028\t49000\t950000
+05-06-2028\t49500\t960000
+05-07-2028\t50000\t970000`;
+  const r = CS.parseScheduleFull(D);
+  ok(r.rows.length === 20 && r.firstDate === '2026-12-05' && r.rows[0].n === 1 && r.rows[0].due === 35500 && r.rows[19].n === 20 && r.rows[19].prize === 970000, 'dated table is read as months 1 to 20');
+  ok(CS.parseScheduleFull('2026-12-05 100 200\n2027-01-05 110 210').rows.length === 2 && CS.parseScheduleFull('5/12/2026, 100, 200').firstDate === '2026-12-05', 'other date forms');
+  ok(throws('05-12-2026 100 200\n05-02-2027 100 200') && throws('05-12-2026 100 200\n20-12-2026 100 200') && throws('05-12-2026 100 200\n2 100 200') && throws('31-13-2026 100 200'), 'gaps, same month, mixed and bad dates are refused');
+  const dv = { id: 'x', name: 'x', type: 'Chit', depositDate: r.firstDate, entries: [], schedule: r.rows };
+  const tt = CS.scheduleTable(dv, '2026-12-20'); ok(tt.now === 1 && tt.due === 35500 && tt.lastPrize === 970000, 'table from dated rows');
+  console.log('dated chit: return if taken in the last month %', (tt.rateLast * 100).toFixed(2), '· cost of taking month 1 %', (tt.rateNow * 100).toFixed(2)); }
 const sv = { id: 'sv1', name: '5L_Test', type: 'Chit', holder: 'A', rate: 0.08, depositDate: '2026-06-05', entries: [{ date: '2026-06-05', amount: 17750 }], schedule: rows };
 ok(CS.monthDate(sv, 1) === '2026-06-05' && CS.monthDate(sv, 20) === '2028-01-05' && CS.scheduleEnd(sv) === '2028-01-05', 'month dates and end');
 ok(CS.scheduleDue(sv, '2026-06') === 17750 && CS.scheduleDue(sv, '2026-12') === 20450 && CS.scheduleDue(sv, '2028-01') === 25000 && CS.scheduleDue(sv, '2028-02') === 0 && CS.scheduleDue(sv, '2026-05') === 0, 'due by calendar month');

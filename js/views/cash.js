@@ -478,13 +478,17 @@ function savingForm(sv) {
       { key: 'monthly', label: 'Payable this month (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you have to pay into it this month (not needed when a monthly schedule is entered below). Home keeps this amount aside until you pay it. Chit amounts change every month, so update it each month; leave it empty to keep nothing aside.' },
       { key: 'nextPayment', label: 'Monthly payment for the remaining months (₹, optional)', type: 'number', showIf: (v) => v.type === 'Chit' || v.type === 'RD', hint: 'What you expect to pay each month from now to the end. Used for the estimated XIRR and the projected payout. Leave empty to assume the average paid so far.' },
       { key: 'scheduleText', label: 'Monthly schedule (optional)', type: 'textarea', showIf: (v) => v.type === 'Chit',
-        hint: 'For a chit with fixed amounts. One line per month: month number, amount due, amount you receive if you take the chit that month. Paste it as it is (for example “1  17750  340000”). The start date above is month 1. When filled, the amount due each month, the estimated XIRR (chit taken in the last month) and the rate if taken this month all come from it.' },
+        hint: 'For a chit with fixed amounts. One line per month: month number (or the due date, like 05-12-2026), amount due, amount you receive if you take the chit that month. Paste it as it is (for example “1  17750  340000”). The start date above is month 1; if you paste dates and leave the start date empty, the first date is used. When filled, the amount due each month, the estimated XIRR (chit taken in the last month) and the rate if taken this month all come from it.' },
       { key: 'desc', label: 'Notes / who to contact', type: 'textarea' },
     ],
     onSave: (v) => {
       let sched = [];
       if (v.type === 'Chit') {
-        try { sched = CS.parseSchedule(v.scheduleText); } catch (e) { toast(e.message, 'bad'); return false; }
+        let first = null;
+        try { ({ rows: sched, firstDate: first } = CS.parseScheduleFull(v.scheduleText)); } catch (e) { toast(e.message, 'bad'); return false; }
+        // dates pasted with the table: the first one is month 1, so it is the start date when none is set
+        if (first && !v.depositDate) v = { ...v, depositDate: first };
+        else if (first && v.depositDate.slice(0, 7) !== first.slice(0, 7)) { toast(`The first date in the schedule is ${dateStr(first)} but the start date is ${dateStr(v.depositDate)}. Month 1 must be the start month.`, 'bad'); return false; }
         if (sched.length && !v.depositDate && !(sv && (sv.entries || []).length)) { toast('Enter the start date first: it is month 1 of the schedule.', 'bad'); return false; }
       }
       mutate((d) => {
