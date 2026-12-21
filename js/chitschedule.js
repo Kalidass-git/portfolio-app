@@ -1,7 +1,9 @@
 // A chit with a fixed schedule: for each month number, what you pay (due) and what you would receive if you took the chit that month (prize).
 // Stored on the savings record as the optional field  schedule: [{ n, due, prize }]  (month 1 is the month of the start date). Older records have none and work as before.
-// prize may be left out: it is then estimated as  members x due x (1 - commission)  from the optional savings fields  members  (default: the number of months)
-// and  commission  (a decimal, default 5%), and the row is marked est.
+// prize may be left out: it is then estimated as  members x due - commission  (every member pays that month's due, the organiser keeps a fixed commission of
+// commission% of the chit value, chit value = members x the largest due). Optional savings fields: members (default: the number of months), commission
+// (a decimal, default 3%) and organiserMonths ([2]: months the organiser takes the chit, so it is not available to you). Estimated rows are marked est.
+// This is exactly how the owner's own tables work: 20 x due - 15,000 = prize on the 5 lakh chit, 20 x due - 30,000 on the 10 lakh chit (3%).
 // Pure functions, no DOM.
 import { addMonths, toMs, xirr } from './calc.js';
 
@@ -62,23 +64,32 @@ export const parseSchedule = (text) => parseScheduleFull(text).rows;
 /** The rows as text for the edit box. */
 export const scheduleText = (rows) => (rows || []).map((r) => `${r.n}\t${r.due}${r.prize > 0 ? '\t' + r.prize : ''}`).join('\n');
 
-export const DEFAULT_COMMISSION = 0.05;
-/** The numbers used when the amount received is not given: members (default: the number of months) and commission (default 5%). */
+export const DEFAULT_COMMISSION = 0.03;
+/** The numbers used when the amount received is not given: members (default: the number of months), commission (default 3% of the chit value) and the chit value itself. */
 export function prizeAssumption(sv, count) {
   const m = Number(sv && sv.members), c = sv && sv.commission;
   const hasC = c !== undefined && c !== null && c !== '' && Number(c) >= 0 && Number(c) < 1;
-  return { members: m > 0 ? Math.round(m) : count, commission: hasC ? Number(c) : DEFAULT_COMMISSION, membersDefault: !(m > 0), commissionDefault: !hasC };
+  const members = m > 0 ? Math.round(m) : count, commission = hasC ? Number(c) : DEFAULT_COMMISSION;
+  const top = Math.max(0, ...((sv && Array.isArray(sv.schedule) ? sv.schedule : []).map((r) => (r && r.due > 0 ? r.due : 0))));
+  const value = members * top;   // the chit value: every member pays the full instalment in the month nobody bids
+  return { members, commission, value, commissionAmount: Math.round(value * commission), membersDefault: !(m > 0), commissionDefault: !hasC };
 }
 /**
  * The schedule of a chit, or [] when it has none (or it is not a chit). A row without an amount received gets an estimate:
- * everybody pays that month's due, so the pot is members x due, less the commission. Estimated rows carry est: true.
+ * everybody pays that month's due, so the pot is members x due, less the commission (a fixed amount: commission% of the chit value). Estimated rows carry est: true.
+ * Months in sv.organiserMonths carry organiser: true: the organiser takes the chit then, so it cannot be taken by you.
  */
 export function scheduleRows(sv) {
   const s = sv && sv.type === 'Chit' && Array.isArray(sv.schedule) ? sv.schedule : [];
   const raw = s.filter((r) => r && r.n >= 1 && r.due > 0).slice().sort((a, b) => a.n - b.n);
   if (!raw.length) return [];
   const as = prizeAssumption(sv, raw.length);
-  return raw.map((r) => (r.prize > 0 ? r : { ...r, prize: Math.round(as.members * r.due * (1 - as.commission)), est: true }));
+  const org = new Set(Array.isArray(sv.organiserMonths) ? sv.organiserMonths.map(Number) : []);
+  return raw.map((r) => {
+    const x = r.prize > 0 ? { ...r } : { ...r, prize: Math.max(0, Math.round(as.members * r.due - as.commissionAmount)), est: true };
+    if (org.has(r.n)) x.organiser = true;
+    return x;
+  });
 }
 /** Day of month 1: the start date, else the first payment. */
 export function scheduleStart(sv) {
@@ -119,7 +130,7 @@ export function returnIfLast(sv) {
  */
 export function returnIfTaken(sv, k) {
   const rows = scheduleRows(sv), base = returnIfLast(sv);
-  if (!rows.length || base == null || k < 1 || k > rows.length) return null;
+  if (!rows.length || base == null || k < 1 || k > rows.length || rows[k - 1].organiser) return null;
   const years = (toMs(monthDate(sv, rows.length)) - toMs(monthDate(sv, 1))) / 86400000 / 365;
   if (!(years > 0)) return null;
   return (1 + base) * Math.pow(rows[k - 1].prize / rows[rows.length - 1].prize, 1 / years) - 1;
@@ -135,7 +146,18 @@ export function scheduleTable(sv, asOf) {
   if (!rows.length || !scheduleStart(sv)) return null;
   const raw = monthNumber(sv, asOf.slice(0, 7)), now = Math.min(rows.length, Math.max(1, raw));
   const totalDue = rows.reduce((a, r) => a + r.due, 0);
-  const out = rows.map((r) => ({ n: r.n, date: monthDate(sv, r.n), due: r.due, prize: r.prize, est: !!r.est, rate: returnIfTaken(sv, r.n), net: r.prize - totalDue, now: r.n === now, past: r.n < raw }));
+  const out = rows.map((r) => ({ n: r.n, date: monthDate(sv, r.n), due: r.due, prize: r.prize, est: !!r.est, organiser: !!r.organiser, rate: returnIfTaken(sv, r.n), net: r.prize - totalDue, now: r.n === now, past: r.n < raw }));
   return { rows: out, count: rows.length, now, due: rows[now - 1].due, prize: rows[now - 1].prize, rateNow: out[now - 1].rate, rateLast: returnIfLast(sv),
     totalDue, lastPrize: rows[rows.length - 1].prize, netNow: out[now - 1].net, estimated: rows.some((r) => r.est), assume: prizeAssumption(sv, rows.length), years: (toMs(monthDate(sv, rows.length)) - toMs(monthDate(sv, 1))) / 86400000 / 365 };
+}
+
+/** "2, 5" -> [2, 5]; throws on anything else. Months must exist in the schedule. */
+export function parseMonthList(text, count) {
+  const out = [];
+  for (const part of String(text || '').split(/[\s,;]+/).filter(Boolean)) {
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 1 || (count && n > count)) throw new Error(`“${part}” is not a month of the schedule.`);
+    if (!out.includes(n)) out.push(n);
+  }
+  return out.sort((a, b) => a - b);
 }

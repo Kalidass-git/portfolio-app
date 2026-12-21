@@ -76,15 +76,27 @@ ok(CS.parseSchedule(CS.scheduleText(rows)).length === 20, 'text round trip');
   ok(CS.parseSchedule('1 100\n2 110').length === 2 && CS.parseSchedule('1 100\n2 110')[1].prize === undefined, 'month-number rows without it too');
   const ev = { id: 'e', name: 'e', type: 'Chit', depositDate: r.firstDate, entries: [], schedule: r.rows };
   const rows = CS.scheduleRows(ev);
-  ok(rows[0].est && rows[0].prize === Math.round(10 * 8200 * 0.95) && rows[9].prize === 95000, 'default estimate: 10 members, 5% commission (82000 -> 77900, 100000 -> 95000)');
-  const ev2 = { ...ev, members: 20, commission: 0.04 }; ok(CS.scheduleRows(ev2)[9].prize === 20 * 10000 * 0.96, 'members and commission from the chit');
+  ok(rows[0].est && rows[0].prize === 10 * 8200 - 3000 && rows[9].prize === 97000, 'default estimate: 10 members, commission 3% of the chit value 100000 = 3000 (82000 -> 79000, 100000 -> 97000)');
+  const ev2 = { ...ev, members: 20, commission: 0.04 }; ok(CS.scheduleRows(ev2)[9].prize === 20 * 10000 - 8000, 'members and commission from the chit (4% of 200000 = 8000)');
   ok(CS.scheduleRows({ ...ev, commission: 0 })[9].prize === 100000, 'a commission of 0 is honoured');
   const tb = CS.scheduleTable(ev, '2026-12-20');
-  ok(tb.estimated && tb.now === 7 && tb.due === 9400 && tb.assume.members === 10 && tb.assume.commissionDefault, 'table says it is estimated and what was assumed');
+  ok(tb.estimated && tb.now === 7 && tb.due === 9400 && tb.assume.members === 10 && tb.assume.commissionDefault && tb.assume.commissionAmount === 3000 && tb.assume.value === 100000, 'table says it is estimated and what was assumed');
   const mixed = { ...ev, schedule: [{ n: 1, due: 100, prize: 900 }, { n: 2, due: 110 }] }; ok(CS.scheduleRows(mixed)[1].est && !CS.scheduleRows(mixed)[0].est, 'a row with an amount keeps it');
   ok(CS.scheduleText(r.rows).split('\n')[0] === '1\t8200', 'text for the edit box has no empty amount');
   const sx = C.savingXirr(ev, '2026-12-20'); console.log('estimated chit: XIRR if taken last month %', sx.xirr == null ? 'none' : (sx.xirr * 100).toFixed(2), '· total dues', rows.reduce((a, x) => a + x.due, 0), '· last prize', rows[9].prize);
   ok(sx.xirrBasis === 'schedule', 'XIRR works from estimated amounts'); }
+// the owner's own 5 lakh and 10 lakh tables are exactly members x due - 3% of the chit value, so leaving the amounts off must give back the amounts he entered
+{ const own = CS.parseSchedule(text), bare = own.map((x) => ({ n: x.n, due: x.due }));
+  const est = CS.scheduleRows({ type: 'Chit', depositDate: '2026-06-05', entries: [], schedule: bare });
+  ok(est.every((e, i) => e.prize === own[i].prize), 'the 5 lakh table is reproduced from the dues alone (20 members, 3% = 15000)'); }
+// the organiser takes month 2: not available to you
+{ const r = CS.parseScheduleFull('10-06-2026 8200\n10-07-2026 10000\n10-08-2026 8600\n10-09-2026 8800\n10-10-2026 9000\n10-11-2026 9200\n10-12-2026 9400\n10-01-2027 9600\n10-02-2027 9800\n10-03-2027 10000');
+  const ov = { id: 'o', name: 'o', type: 'Chit', depositDate: r.firstDate, entries: [], schedule: r.rows, organiserMonths: [2] };
+  const tb = CS.scheduleTable(ov, '2026-12-20');
+  ok(tb.rows[1].organiser && tb.rows[1].rate === null && !tb.rows[0].organiser && tb.rows[0].rate != null, 'month 2 is the organiser: no return for it');
+  ok(CS.parseMonthList('2, 5', 10).join() === '2,5' && CS.parseMonthList('', 10).length === 0 && (() => { try { CS.parseMonthList('11', 10); return false; } catch (e) { return true; } })(), 'organiser months are read and checked');
+  const rowsO = tb.rows.filter((x) => !x.organiser).map((x) => x.rate); ok(rowsO.every((v, i, a) => i === 0 || v > a[i - 1]), 'the other months still rise one by one');
+  console.log('10 month chit (3%): last month', (tb.rateLast * 100).toFixed(2) + '%', '· month 1', (tb.rows[0].rate * 100).toFixed(2) + '%', '· month 7', (tb.rows[6].rate * 100).toFixed(2) + '%'); }
 const sv = { id: 'sv1', name: '5L_Test', type: 'Chit', holder: 'A', rate: 0.08, depositDate: '2026-06-05', entries: [{ date: '2026-06-05', amount: 17750 }], schedule: rows };
 ok(CS.monthDate(sv, 1) === '2026-06-05' && CS.monthDate(sv, 20) === '2028-01-05' && CS.scheduleEnd(sv) === '2028-01-05', 'month dates and end');
 ok(CS.scheduleDue(sv, '2026-06') === 17750 && CS.scheduleDue(sv, '2026-12') === 20450 && CS.scheduleDue(sv, '2028-01') === 25000 && CS.scheduleDue(sv, '2028-02') === 0 && CS.scheduleDue(sv, '2026-05') === 0, 'due by calendar month');
