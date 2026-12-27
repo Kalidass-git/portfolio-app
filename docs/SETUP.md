@@ -150,6 +150,14 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.46.0 – Gold chits: gold saved so far and its value
+Gold & others → Gold chits, top cards:
+- **Invested in gold chits** now also shows the gold saved up so far in all running chits and GRT-type schemes, in grams.
+- New card **Gold value in running chits**: that gold at today's gold rate, with the grams and sovereigns (8 g), and the gain or loss in green or red against what you paid for those payments.
+- A payment adds grams when it has them (schemes) or the gold rate of that day (chits: add it on Add payment). Payments with neither are not counted as gold and are listed under the card ("1 payment without a gold rate not counted"), so the gain compares like with like.
+- The Running chits table total now includes the grams too.
+Nothing stored changes.
+
 ## Release 9.45.0 – Chit schedule: commission worked out the way your chits work
 Leaving the amount received off the schedule now estimates it as **members × that month's due − the organiser's commission**, where the commission is a fixed amount: a percentage of the chit value (members × the full instalment). This reproduces both of your own tables exactly (20 × due − 15,000 on the 5 lakh chit, 20 × due − 30,000 on the 10 lakh chit: 3% of the chit value), so the default commission is now **3%** (it was 5% of the month's pot). The detail view prints the amount and its basis.
 New optional box **Months the organiser takes** (for example `2`): in those months the chit cannot be taken by you, so the table shows "organiser takes it" and no return, and the note says so; your dues still count. Fields `organiserMonths` (list of month numbers), `members` and `commission` are optional; nothing stored changes.

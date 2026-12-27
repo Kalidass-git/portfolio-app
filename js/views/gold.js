@@ -4,7 +4,7 @@ import { S, mutate, nextId } from '../store.js';
 import * as C from '../calc.js';
 import { h, money, dec, dateStr, gainText, section, table, btn, formDialog, canEdit, toast, stat, num, segTabs, subTab, pct, posNeg, dialog, confirmDialog, mobileFrom, icon } from '../ui.js';
 import { reopen } from './closing.js';
-import { goldChitMonths, GOLD_CHIT_MONTHS, chitProjection, chitMonths } from '../monthinvest.js';
+import { goldChitMonths, GOLD_CHIT_MONTHS, chitProjection, chitMonths, runningChitGold } from '../monthinvest.js';
 
 const rerender = () => window.dispatchEvent(new Event('rerender'));
 
@@ -247,8 +247,16 @@ function chitsTab(root) {
   const schRow = (x) => { const paid = x.entries.reduce((a, e) => a + e.amount, 0); return { name: x.name, shop: 'GRT', startDate: x.entries[0] && x.entries[0].date, months: x.entries.length, paid, grams: x.entries.reduce((a, e) => a + (e.grams || (e.rate ? e.amount / e.rate : 0)), 0), last: x.entries.length ? x.entries[x.entries.length - 1].date : '', scheme: x }; };
   const running = g.active.map((c) => ({ name: c.name, shop: c.shop, startDate: c.startDate || (c.entries[0] && c.entries[0].date), months: c.months, paid: c.paid, ends: c.maturityDate, chit: c })).concat(runSch.map((x) => ({ ...schRow(x), ends: '' })));
   const runPaid = running.reduce((a, r) => a + r.paid, 0);
+  // the gold saved so far in the running chits (payments that carry grams or that day's rate), and what it is worth at today's rate
+  const cg = runningChitGold(running.map((r) => (r.chit ? r.chit.entries : r.scheme.entries)), all.gold.rate);
+  const sign = (n) => (n > 0.5 ? '+' : n < -0.5 ? '−' : '');
   root.append(h('div', { class: 'stats' },
-    stat('Invested in gold chits', money(runPaid), `${running.length} running chit${running.length === 1 ? '' : 's'}`),
+    stat('Invested in gold chits', money(runPaid), h('span', { class: 'gold-sub' }, h('b', null, cg.grams > 0 ? `${dec(cg.grams, 2)} g gold so far` : 'No gold grams known yet'), h('br'), `${running.length} running chit${running.length === 1 ? '' : 's'}`)),
+    stat('Gold value in running chits', cg.value == null ? '–' : money(cg.value), cg.grams > 0
+      ? h('span', { class: 'gold-sub' }, h('b', null, `${dec(cg.grams, 2)} g · ${dec(cg.sovereigns, 2)} sovereigns`), h('br'),
+        cg.gain == null ? 'no gold rate set' : [h('span', { class: posNeg(Math.round(cg.gain)) }, `${sign(cg.gain)}${money(Math.abs(cg.gain))}`), ` ${cg.gain >= 0 ? 'gain' : 'loss'} on ${money(cg.ratedPaid)} paid at today's rate`],
+        cg.unrated ? h('br') : null, cg.unrated ? h('span', { class: 'note', style: { margin: 0 } }, `${cg.unrated} payment${cg.unrated === 1 ? '' : 's'} without a gold rate not counted`) : null)
+      : 'Add the gold rate to each chit payment (or grams for a scheme) to see the gold saved up.'),
     stat('Closed chits', String(g.closed.length + oldSch.length), g.closed.length + oldSch.length ? `${dec(g.closed.reduce((a, c) => a + c.closed.grams, 0), 1)} g received through chits closed here` : 'none yet')));
   root.append(chitLengthCard(data));
   for (const r of running) if (r.chit && r.paid > 0) root.append(chitBestCard(r.chit, all.gold.rate));
@@ -258,14 +266,14 @@ function chitsTab(root) {
     { label: 'Started', mob: 'under', mlabel: 'started ', get: (c) => dateStr(c.startDate) },
     { label: 'Payments', mob: 'under', mlabel: 'payments ', cls: 'r', get: (c) => String(c.months) },
     { label: 'Paid so far', cls: 'r', get: (c) => money(c.paid), total: () => money(runPaid) },
-    { label: 'Gold so far', cls: 'r', get: (c) => (c.grams ? dec(c.grams, 2) + ' g' : '–') },
+    { label: 'Gold so far', cls: 'r', get: (c) => (c.grams ? dec(c.grams, 2) + ' g' : '–'), total: () => (cg.grams ? dec(cg.grams, 2) + ' g' : '–') },
     { label: 'Ends', mob: 'under', mlabel: 'ends ', get: (c) => (c.ends ? dateStr(c.ends) : '') },
   ], running, { footer: { label: 'Total' }, mobile: {
     key: 'goldchits', head: 'Chit', midHead: 'Ends',
     first: (c) => ({ title: c.name, sub: [c.shop, c.startDate ? 'started ' + dateStr(c.startDate) : ''].filter(Boolean).join(' · ') }),
     mid: (c) => (c.ends ? dateStr(c.ends) : null),
     views: [
-      { label: 'Paid · Gold', main: (c) => money(c.paid), sub: (c) => (c.grams ? dec(c.grams, 2) + ' g' : null), total: () => ({ main: money(runPaid) }) },
+      { label: 'Paid · Gold', main: (c) => money(c.paid), sub: (c) => (c.grams ? dec(c.grams, 2) + ' g' : null), total: () => ({ main: money(runPaid), sub: cg.grams ? dec(cg.grams, 2) + ' g' : null }) },
       { label: 'Payments · Ends', main: (c) => String(c.months) + (c.months === 1 ? ' payment' : ' payments'), sub: (c) => (c.ends ? 'ends ' + dateStr(c.ends) : null) },
     ],
     sort: { default: { value: 'none', dir: 'asc' }, options: [{ value: 'none', label: 'As entered', kind: 'none' }, { value: 'paid', label: 'Paid so far', kind: 'num', get: (c) => c.paid }, { value: 'grams', label: 'Gold so far', kind: 'num', get: (c) => c.grams || 0 }, { value: 'ends', label: 'Ends on', kind: 'due', get: (c) => c.ends || '' }, { value: 'name', label: 'Chit name', kind: 'text', get: (c) => String(c.name || '').toLowerCase() }] } }, onRow: (c) => (c.chit ? openChit(c.chit) : document.getElementById('scheme-' + c.scheme.id)?.scrollIntoView({ behavior: 'smooth' })), empty: 'No running gold chits.' }),

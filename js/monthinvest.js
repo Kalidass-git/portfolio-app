@@ -234,3 +234,20 @@ export function monthPlan(data, all, outlooks) {
   }
   return { ...base, mandatory, mc, proj, bank, banks, wallets, cash, interest, pend, current, goldWanted, free, alloc, rules: goneByRules, hasLines: alloc.length > 0 };
 }
+
+/**
+ * The gold saved up so far in running gold chits and monthly gold schemes, from their payments: a payment buys grams when it has them (e.grams) or a gold rate that day (amount / rate).
+ * Payments with neither are counted in `unrated` and add nothing to the grams, so the gain is measured only on the payments that bought known grams (`ratedPaid`).
+ * `lists` is one entries array per chit; `rate` is today's gold rate per gram. Returns { grams, paid, ratedPaid, unrated, value, gain, sovereigns } (value and gain are null without a rate).
+ */
+export function runningChitGold(lists, rate) {
+  let grams = 0, paid = 0, ratedPaid = 0, unrated = 0;
+  for (const list of lists || []) for (const e of list || []) {
+    if (!(e.amount > 0)) continue;
+    paid += e.amount;
+    const g = e.grams > 0 ? e.grams : e.rate > 0 ? e.amount / e.rate : 0;
+    if (g > 0) { grams += g; ratedPaid += e.amount; } else unrated++;
+  }
+  const value = rate > 0 ? grams * rate : null;
+  return { grams, paid, ratedPaid, unrated, value, gain: value == null ? null : value - ratedPaid, sovereigns: grams / 8 };
+}
