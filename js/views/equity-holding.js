@@ -3,20 +3,43 @@ import { alertsCard } from './watch.js';
 import { terminal } from './terminal.js';
 import { S, mutate } from '../store.js';
 import * as C from '../calc.js';
-import { h, money, dec, pct, num, dateStr, section, table, stat, btn, canEdit, route, gainText, posNeg, formDialog } from '../ui.js';
+import { h, money, dec, pct, num, dateStr, section, table, stat, btn, canEdit, route, gainText, posNeg, formDialog, toast } from '../ui.js';
 import { classify } from '../classify.js';
-import { symKey, xirrFor } from '../trades.js';
+import { symKey, xirrFor, changeSymbol } from '../trades.js';
 import { tradeForm, sellForm, actionForm, classifyForm, ACTION_LABEL, describeAction, tradeMode } from './eqshared.js';
 
 export function stockEditForm(s) {
   formDialog({
     title: 'Edit ' + s.name, value: { name: s.name, symbol: s.symbol, price: s.price, assetClass: s.assetClass },
     fields: [
-      { key: 'name', label: 'Name', required: true }, { key: 'symbol', label: 'NSE symbol', required: true, readonly: tradeMode(), hint: tradeMode() ? 'The symbol comes from the trades.' : 'Used to fetch live prices.' },
+      { key: 'name', label: 'Name', required: true }, { key: 'symbol', label: 'Symbol', required: true, readonly: tradeMode(), hint: tradeMode() ? 'The symbol comes from the trades. If the exchange symbol has changed, press Change symbol below.' : 'Used to fetch live prices. To move to another (for example BSE) symbol, press Change symbol below.' },
       { key: 'price', label: 'Last price (₹)', type: 'number', required: true, hint: 'Replaced automatically when prices are refreshed.' },
       { key: 'assetClass', label: 'Kind', type: 'select', options: [{ value: 'equity', label: 'Share' }, { value: 'etf', label: 'ETF' }, { value: 'goldetf', label: 'Gold ETF' }] },
     ],
     onSave: (v) => mutate((d) => { const t = d.stocks.find((x) => x.id === s.id); if (v.price !== t.price) delete t.prevClose; Object.assign(t, v); }),
+    extraActions: [{ label: 'Change symbol', onclick: () => changeSymbolForm(s) }],
+  });
+}
+
+/** The exchange symbol of a holding changed (SETFGOLD → SBIGOLD) or you want it followed under its BSE symbol. */
+export function changeSymbolForm(s) {
+  const was = s.symbol;   // the record is renamed in place, so remember the old symbol
+  formDialog({
+    title: 'Change symbol of ' + s.name, saveLabel: 'Change symbol',
+    sub: `Now ${s.symbol}${tradeMode() ? '. Your trades stay as they are; the holding moves to the new symbol from the date below, so cost, profit and XIRR carry on.' : '.'}`,
+    value: { symbol: '', yahoo: s.yahoo || '', name: '', date: '' },
+    fields: [
+      { key: 'symbol', label: 'New symbol', required: true, hint: 'As your trading app shows it now, for example SBIGOLD. Prices are looked up on NSE first, then BSE.' },
+      { key: 'yahoo', label: 'Price ticker (optional)', hint: 'Only if the price does not load. Yahoo Finance ticker, for example SBIGOLD.BO for a BSE symbol or SBIGOLD.NS for NSE. Leave empty to use the new symbol.' },
+      { key: 'name', label: 'New name (optional)', hint: 'Leave empty to keep ' + s.name + '.' },
+      { key: 'date', label: 'Date of the change (optional)', type: 'date', showIf: () => tradeMode(), hint: 'Leave empty: the app uses the day before your first trade under the new symbol, or today.' },
+    ],
+    onSave: (v) => {
+      let res;
+      try { mutate((d) => { res = changeSymbol(d, was, v.symbol, { yahoo: v.yahoo, name: v.name, date: v.date || null }); }); } catch (e) { toast(e.message, 'bad'); return false; }
+      toast(`Now ${symKey(v.symbol)}.`);
+      const q = route().query; if (q && q.get('sym') && symKey(q.get('sym')) === symKey(was)) location.replace(location.hash.replace(/sym=[^&]*/, 'sym=' + encodeURIComponent(symKey(v.symbol))));
+    },
   });
 }
 
@@ -35,7 +58,7 @@ export function render(root) {
   const divs = eq ? eq.dividends.filter((x) => x.symbol === sym) : [];
   const divTotal = divs.reduce((a, x) => a + x.amount, 0);
   root.append(h('div', { class: 'card' }, h('h2', { style: { margin: 0 } }, s.name), h('p', { class: 'note', style: { margin: '4px 0 0' } }, `${s.symbol} · ${s.assetClass === 'equity' ? 'Share' : s.assetClass === 'goldetf' ? 'Gold ETF' : 'ETF'} · ${c.sector} · ${c.cap}`),
-    canEdit() ? h('div', { class: 'btn-row', style: { marginTop: 10 } }, btn('Buy more', () => tradeForm(null, { type: 'BUY', symbol: sym, name: s.name }), 'primary'), btn('Sell', () => sellForm(s), 'sell'), btn('Split / bonus / dividend', () => actionForm(null, { symbol: sym })), btn('Sector & size', () => classifyForm(s)), btn('Edit details', () => stockEditForm(data.stocks.find((x) => x.id === s.id)))) : null));
+    canEdit() ? h('div', { class: 'btn-row', style: { marginTop: 10 } }, btn('Buy more', () => tradeForm(null, { type: 'BUY', symbol: sym, name: s.name }), 'primary'), btn('Sell', () => sellForm(s), 'sell'), btn('Split / bonus / dividend', () => actionForm(null, { symbol: sym })), btn('Sector & size', () => classifyForm(s)), btn('Edit details', () => stockEditForm(data.stocks.find((x) => x.id === s.id))), btn('Change symbol', () => changeSymbolForm(data.stocks.find((x) => x.id === s.id)))) : null));
   root.append(h('div', { class: 'stats' },
     stat('Value now', money(s.current), `${num(s.qty)} × ${dec(s.livePrice)}`),
     stat('Invested', money(s.invested), `average ${dec(s.avgPrice)} a share`),

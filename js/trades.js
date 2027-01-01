@@ -10,7 +10,7 @@
 // data.mfTxns:           [{ id, scheme, type, units, nav, amount, date, src }]
 //
 // Cost is tracked in lots (first in, first out). Splits and bonus shares change the quantity, not the money paid.
-import { xirr, toMs, DAY } from './calc.js';
+import { xirr, toMs, DAY, todayISO } from './calc.js';
 
 const up = (s) => (s || '').trim().toUpperCase();
 export const symKey = (s) => up(s);
@@ -190,4 +190,47 @@ export function materializeFunds(d) {
   }
   d.mutualFunds = out;
   return mf;
+}
+
+/**
+ * A holding whose exchange symbol changed (for example an ETF that moved from the NSE symbol SETFGOLD to the BSE symbol SBIGOLD), or that you now want to follow under another symbol.
+ * With an imported trade history the old trades stay as they are and a 1:1 "merger / new symbol" entry moves the holding to the new symbol on `date`, so imports, cost, XIRR and
+ * realised profit all stay right. Without trades (a list kept by hand) the symbol is simply renamed. The holding keeps its price, sector, kind and price-lookup settings,
+ * and alerts and watchlist entries for the old symbol follow it. `opts`: { date, yahoo, name } (all optional; yahoo '' clears the price-lookup ticker).
+ * Throws a short message when it cannot be done. Returns { merged: true|false, date }.
+ */
+export function changeSymbol(d, oldSym, newSym, opts = {}) {
+  const from = symKey(oldSym), to = symKey(newSym);
+  if (!to) throw new Error('Enter the new symbol.');
+  if (!/^[A-Z0-9&.\-_]+$/.test(to)) throw new Error('A symbol has only letters, numbers and & . - _ (for example SBIGOLD).');
+  if (to === from) throw new Error('That is the symbol it already has.');
+  const stock = (d.stocks || []).find((s) => symKey(s.symbol) === from);
+  if (!stock) throw new Error('That holding was not found.');
+  const other = (d.stocks || []).find((s) => s !== stock && symKey(s.symbol) === to);
+  const hasTrades = !!(d.trades && d.trades.length);
+  if (!hasTrades && other) throw new Error(`${to} is already in your holdings. Edit that one instead.`);
+  const target = other || stock;
+  if (opts.yahoo !== undefined) { const y = String(opts.yahoo || '').trim(); if (y) target.yahoo = y; else delete target.yahoo; }
+  if (opts.name && String(opts.name).trim()) target.name = String(opts.name).trim();
+  let date = opts.date || null;
+  if (hasTrades) {
+    if (!date) {   // the day before the first trade under the new symbol (if any), but not before the last trade under the old one
+      const mine = (d.trades || []).filter((t) => symKey(t.symbol) === from).map((t) => t.date).sort();
+      const news = (d.trades || []).filter((t) => symKey(t.symbol) === to).map((t) => t.date).sort();
+      date = news.length ? new Date(Date.parse(news[0] + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10) : todayISO();
+      if (mine.length && date < mine[mine.length - 1]) date = mine[mine.length - 1];
+    }
+    d.corporateActions = d.corporateActions || [];
+    const n = Math.max(0, ...d.corporateActions.map((a) => Number(String(a.id).replace(/\D/g, '')) || 0)) + 1;
+    d.corporateActions.push({ id: 'a' + n, type: 'merger', symbol: from, to, ratio: 1, date });
+  }
+  if (!other) stock.symbol = to;   // the record (id, price, sector, lookup settings) follows the holding; with trades it is otherwise rebuilt from the new symbol
+  for (const a of d.alerts || []) if (a.kind === 'stock' && symKey(a.ref) === from) a.ref = to;
+  const seen = new Set();
+  if (d.watchlist) d.watchlist = d.watchlist.map((w) => (w.kind === 'stock' && symKey(w.ref) === from ? { ...w, ref: to } : w)).filter((w) => { if (w.kind !== 'stock') return true; const k = symKey(w.ref); if (seen.has(k)) return false; seen.add(k); return true; });
+  for (const l of d.watchlists || []) {
+    const items = (l.items || []).map((x) => (symKey(x.symbol) === from ? { ...x, symbol: to } : x));
+    l.items = items.filter((x, i) => items.findIndex((y) => symKey(y.symbol) === symKey(x.symbol)) === i);
+  }
+  return { merged: hasTrades, date };
 }
