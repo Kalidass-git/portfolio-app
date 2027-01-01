@@ -150,6 +150,14 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.47.0 – Change a holding's symbol
+Shares & funds → open a holding → **Change symbol** (also at the bottom of Edit details). Use it when the exchange symbol changes or you now follow the holding under its BSE symbol, for example SETFGOLD → SBIGOLD.
+- **New symbol**, plus optional **price ticker** (a Yahoo Finance ticker such as `SBIGOLD.BO` for BSE or `SBIGOLD.NS` for NSE, only needed if the price does not load: prices are looked up as SYMBOL.NS, then SYMBOL.BO), an optional **new name**, and an optional **date** of the change.
+- With a Groww/trade history, your trades are not touched: a 1:1 "Merger / new symbol" entry moves the holding to the new symbol (it also shows in Split / bonus / dividend history). The date defaults to the day before your first trade under the new symbol, or today, and never before your last trade under the old one. Cost, quantity, realised profit and XIRR carry on; later buys under the new symbol join the same holding; a fresh Groww import still works because the trades keep their original symbols.
+- For a list kept by hand (no trades) the symbol is simply renamed.
+- The holding keeps its price, sector, kind and price settings; alerts, watchlist entries and watchlist lists for the old symbol move to the new one. If the new symbol is already a holding, the two are merged (trade history) or the change is refused (hand-kept list).
+Nothing stored is removed; with trades one entry is added to the corporate actions list.
+
 ## Release 9.46.0 – Gold chits: gold saved so far and its value
 Gold & others → Gold chits, top cards:
 - **Invested in gold chits** now also shows the gold saved up so far in all running chits and GRT-type schemes, in grams.
