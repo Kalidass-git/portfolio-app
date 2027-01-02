@@ -405,20 +405,32 @@ function legacyCard(data) {
 /** Create a plan: first ask where it starts (the month end and the net worth at it), so nothing is guessed. */
 function createDialog(year) {
   const opts = PL.anchorOptions(S.all, year), def = PL.defaultAnchor(S.all, year), sug = PL.suggestStart(S.data, S.all, year, def);
+  const copies = PL.copyableYears(S.data, year), prev = copies.find((c) => c.year < Number(year)) || copies[0];
   const why = sug.source === 'snapshot' ? `Your saved snapshot for ${monthLabel(def, true)}.` : sug.source === 'plan' ? `Where your ${Number(year) - 1} plan ends.` : `Today’s figure, only a rough guide: replace it with your net worth at the end of ${monthLabel(def, true)}.`;
   formDialog({
-    title: `Plan ${year}: where it starts`, saveLabel: 'Create plan', value: { month: def, net: sug.net },
+    title: `Plan ${year}: where it starts`, saveLabel: 'Create plan', value: { from: prev ? String(prev.year) : '', refresh: false, oneOffs: true, month: def, net: sug.net },
     fields: [
+      ...(copies.length ? [
+        { key: 'from', label: 'Start the plan from', type: 'select', options: [{ value: '', label: 'Today’s figures (a fresh plan)' }, ...copies.map((c) => ({ value: String(c.year), label: `A copy of the ${c.year} plan (${c.live ? 'live, revision ' + c.rev : 'draft'})` }))],
+          hint: 'A copy brings across income, expenses, loans, growth rates, one-time items, investment lines, rates and the market outlook, with their dates moved into ' + year + '. It stays a draft: change what you like, then make it live.' },
+        { key: 'refresh', label: 'Update salary, EPF, loan payments and expenses from my latest entries', type: 'checkbox', showIf: (v) => !!v.from, hint: 'Leave unticked to keep the copied figures exactly as they were.' },
+        { key: 'oneOffs', label: 'Keep the one-time items', type: 'checkbox', showIf: (v) => !!v.from, hint: 'Their months move into ' + year + '. Remove the ones that will not happen again on the Expenses card.' },
+      ] : []),
       { key: 'month', label: 'The plan starts from the end of', type: 'select', required: true, options: opts.map((m) => ({ value: m, label: monthLabel(m, true) + (snapOf(m) ? ' · snapshot saved' : '') })), hint: `The plan is worked out for every month after it, up to December. For example, made in October it starts from the end of September and projects October to December.` },
       { key: 'net', label: 'Net worth at the end of that month (₹)', type: 'number', required: true, hint: `${why} Total assets minus loans.` },
     ],
-    onSave: (v) => { mutate((d) => { ensure(d).years[String(year)] = PL.freshPlan(d, S.all, year, { month: v.month, net: v.net }); }); toast(`Plan ${year} created as a draft`); },
+    onSave: (v) => {
+      try { mutate((d) => { ensure(d).years[String(year)] = v.from ? PL.clonePlan(d, S.all, Number(v.from), year, { month: v.month, net: v.net }, { refresh: !!v.refresh, oneOffs: v.oneOffs !== false }) : PL.freshPlan(d, S.all, year, { month: v.month, net: v.net }); }); }
+      catch (e) { toast(e.message, 'bad'); return false; }
+      toast(v.from ? `Plan ${year} created as a draft, copied from ${v.from}. Adjust it, then make it live.` : `Plan ${year} created as a draft`);
+    },
   });
 }
 function createCard(ctx) {
   const { year, legacy } = ctx;
   return section(`Plan ${year}`, h('div', null,
     h('p', null, `Set up the plan for ${year} here: where it starts, salary and EPF, other income, expenses, one-time items, the market outlook and where new money goes. Other figures start from today’s, which you can change on each card.`),
+    PL.copyableYears(S.data, year).length ? h('p', { class: 'note' }, `You can start from a copy of an earlier plan (for example ${PL.copyableYears(S.data, year)[0].year}) and change what is different this year.`) : null,
     h('p', { class: 'note' }, 'You choose the net worth at a month end, and the plan is worked out from the month after it to December. Real months come from the month-end snapshots you save, so there is nothing to guess. It stays a draft until you make it live; then it is locked, and later changes are made by revising it.'),
     legacy ? h('p', { class: 'alert warn' }, `An older plan for ${year} exists. Creating this one replaces it, and its one-time items, investment lines and rates become the starting point.`) : null,
     canEdit() ? btn(`Create plan ${year}`, async () => {

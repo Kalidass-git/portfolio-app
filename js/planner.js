@@ -129,6 +129,39 @@ export function freshPlan(data, all, year, start = null) {
   return { id: y, year: Number(year), v: 2, a, initial, live: null, revisions: [], createdAt: new Date().toISOString() };
 }
 
+// ---------- copy an earlier year's plan ----------
+/** Years that have a plan the new year's plan can be copied from, newest first. Each: { year, live (true when it has been made live), rev }. */
+export function copyableYears(data, year) {
+  const c = P.cfg(data);
+  return Object.entries(c.years || {}).filter(([y, p]) => isV2(p) && Number(y) !== Number(year)).map(([y, p]) => ({ year: Number(y), live: !!p.live, rev: p.live ? p.live.rev : null }))
+    .sort((a, b) => b.year - a.year);
+}
+/** 'YYYY-MM' moved by `delta` years; a month of the year ('04') and '' stay as they are. */
+export function shiftMonth(m, delta) { const s = String(m || ''); return /^\d{4}-\d{2}$/.test(s) ? `${Number(s.slice(0, 4)) + delta}-${s.slice(5)}` : s; }
+/** A copy of plan settings with every dated item (one-time items, investment lines) moved `delta` years. */
+export function shiftYears(a, delta) {
+  const x = clone(a);
+  for (const o of x.oneOffs || []) if (o.month) o.month = shiftMonth(o.month, delta);
+  for (const l of x.invest || []) { if (l.from) l.from = shiftMonth(l.from, delta); if (l.to) l.to = shiftMonth(l.to, delta); }
+  return x;
+}
+/**
+ * A new draft plan for `year` that starts as a copy of the plan for `fromYear`: the version that was made live, else the working copy (so unfinished edits are not copied).
+ * Income, expenses, loans, growth rates, one-time items, investment lines, rates and outlook come across with their dates moved into the new year; where the plan starts
+ * (the month end and net worth at it) is worked out as for any new plan. Options: refresh (true: salary, EPF, loan payments, tax and expenses are taken from the latest entries
+ * instead of the old plan's figures), oneOffs (false: leave the one-time items out).
+ */
+export function clonePlan(data, all, fromYear, year, start = null, opts = {}) {
+  const src = P.cfg(data).years[String(fromYear)];
+  if (!isV2(src)) throw new Error(`There is no plan for ${fromYear} to copy.`);
+  const plan = freshPlan(data, all, year, start), now = defaultsFor(data, all);
+  const a = shiftYears(src.live ? src.live.a : src.a, Number(year) - Number(fromYear));
+  if (opts.refresh) Object.assign(a, { salary: now.salary, pfAdd: now.pfAdd, salaryMonth: now.salaryMonth, expenses: now.expenses, emi: now.emi, tds: now.tds });
+  if (opts.oneOffs === false) a.oneOffs = [];
+  plan.a = a; plan.clonedFrom = Number(fromYear);
+  return plan;
+}
+
 // ---------- plans as the projection sees them ----------
 /** Assumptions in the shape simulate() reads. */
 export function simAssumptions(a, year) {
