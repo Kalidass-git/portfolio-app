@@ -150,6 +150,10 @@ Settings has **Download backup** and **Restore from file**. Drive also keeps 30 
 - **Gold page:** a "Gold today" tile with the rupee and percentage change and the change per gram.
 - **Today's change** shows the percentage everywhere (Home tile and drop-down, Gold).
 
+## Release 9.48.0 – Copy last year's plan (Wealth outlook)
+
+When you create a plan for a new year, a "Start the plan from" choice lets you copy an earlier year's plan instead of starting from today's figures. The copy uses the earlier plan's live version (not unfinished edits), moves all dates into the new year, and can keep or drop the one-time items. An optional tick refreshes salary, EPF, loan payments and expenses from your latest entries. The copy is a draft: adjust it, then make it live as usual. Nothing stored changes; the only new field is `clonedFrom` on the new plan.
+
 ## Release 9.47.0 – Change a holding's symbol
 Shares & funds → open a holding → **Change symbol** (also at the bottom of Edit details). Use it when the exchange symbol changes or you now follow the holding under its BSE symbol, for example SETFGOLD → SBIGOLD.
 - **New symbol**, plus optional **price ticker** (a Yahoo Finance ticker such as `SBIGOLD.BO` for BSE or `SBIGOLD.NS` for NSE, only needed if the price does not load: prices are looked up as SYMBOL.NS, then SYMBOL.BO), an optional **new name**, and an optional **date** of the change.
